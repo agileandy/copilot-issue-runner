@@ -52,7 +52,10 @@ def workspace_rules(
         if regression:
             lines.append(f"- Run the full suite with: `{regression}`")
     if cfg.lint_cmd and can_run:
-        lines.append(f"- Lint and format check: `{cfg.lint_cmd}`")
+        lines.append(
+            f"- Lint and format check: `{cfg.lint_cmd}`. Fix findings only on lines you "
+            "changed. Never run it with --write or --fix and never reformat a whole file."
+        )
     lines += [
         (
             "- Never call the primary checkout's .venv or node_modules. This workspace has "
