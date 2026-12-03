@@ -247,6 +247,7 @@ def test_resume_continues_the_last_session_of_the_same_name(tmp_path):
     client.run("again", role="builder.tester", session_name="tester-t1", resume=True)
     assert not any(a.startswith("--resume") for a in calls[0]["argv"])
     assert "--resume=sess-1" in calls[1]["argv"]
+    assert "--name" in calls[0]["argv"] and "--name" not in calls[1]["argv"]
 
 
 def test_a_failed_resume_is_retried_in_a_fresh_session(tmp_path):
