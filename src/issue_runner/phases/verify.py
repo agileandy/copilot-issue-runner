@@ -34,7 +34,7 @@ Description: {description}
 Required single logical assertion: {test_assertion}
 The test lives at: {test_path}
 The implementation is the uncommitted change in the current working tree:
-`git status` and `git diff HEAD` show it.
+{changes}
 
 Earlier rounds of this sub-task, if any, are recorded on its own issue:
 {thread}
@@ -90,6 +90,7 @@ def verify_step(
     test_path: str,
     journal: Journal | None = None,
     harness_result: str = "   (not available: run the test yourself)",
+    changes: str = "`git status` and `git diff HEAD` show it.",
 ) -> Verdict:
     journal = journal or Journal()
     thread = journal.thread(ticket)
@@ -104,6 +105,7 @@ def verify_step(
             test_path=test_path,
             test_cmd=cfg.test_cmd.format(test_path=test_path),
             harness_result=harness_result,
+            changes=changes,
             thread=thread_line,
             rules=workspace_rules(cfg, test_path),
             feedback=extra,

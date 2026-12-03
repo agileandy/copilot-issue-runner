@@ -61,6 +61,26 @@ def changed_paths(repo_dir: Path) -> list[str]:
     return sorted(paths)
 
 
+def review_diff(repo_dir: Path, changed: list[str]) -> str:
+    """`git diff HEAD` of the tracked changes plus every untracked file as an addition."""
+    listed = _git(repo_dir, "ls-files", "--others", "--exclude-standard", "-z").stdout
+    untracked = {p for p in listed.split("\0") if p}
+    parts = [_git(repo_dir, "diff", "--no-color", "--no-renames", "HEAD", "--").stdout]
+    for path in changed:
+        if path in untracked:
+            # --no-index exits 1 when the files differ, which is the expected case here
+            result = subprocess.run(
+                ["git", "diff", "--no-color", "--no-index", "/dev/null", path],
+                cwd=str(repo_dir),
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=120,
+            )
+            parts.append(result.stdout)
+    return "".join(parts).strip()
+
+
 def net_change_since(repo_dir: Path, base: str) -> list[str]:
     """Paths whose content in the worktree differs from `base`, plus untracked files: the
     net change since `base`, so a file changed by one commit and reverted by a later one
