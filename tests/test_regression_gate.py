@@ -319,3 +319,21 @@ def test_a_repeated_send_back_asks_the_coder_to_resolve_the_conflict(tmp_path):
     verifier = [c["prompt"] for c in client.calls if c["role"] == "verifier"]
     assert ["second rework_code in a row" in p for p in coder] == [False, False, True]
     assert all("result: PASSED" in p for p in verifier)
+
+
+def test_the_verifier_sees_the_change_and_any_file_the_ticket_does_not_name(tmp_path):
+    env, cfg = sandbox(tmp_path)
+    repo = env.repo_dir
+    (repo / "named.py").write_text("VALUE = 1\n")
+    git(repo, "add", "named.py")
+    git(repo, "commit", "-m", "seed")
+    (repo / "named.py").write_text("VALUE = 2\n")
+    (repo / "elsewhere.css").write_text(".badge { color: red; }\n")
+    ticket = orchestrator.Ticket(
+        id=1, title="t", description="d", test_assertion="a", files_hint=["named.py"]
+    )
+
+    text = orchestrator._review_changes(cfg, ticket, "tests/test_named.py")
+
+    assert "does not name: elsewhere.css." in text
+    assert ("+VALUE = 2" in text, "+.badge { color: red; }" in text) == (True, True)

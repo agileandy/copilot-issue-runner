@@ -1018,7 +1018,13 @@ def _process_ticket(
                 harness_result = _harness_result(cfg, test_path)
                 before = devops.workspace_digest(cfg.repo_dir)
                 verdict = verify_step(
-                    client, cfg, ticket, test_path, journal=journal, harness_result=harness_result
+                    client,
+                    cfg,
+                    ticket,
+                    test_path,
+                    journal=journal,
+                    harness_result=harness_result,
+                    changes=_review_changes(cfg, ticket, test_path),
                 )
                 if devops.workspace_digest(cfg.repo_dir) != before:
                     raise BuildError("read-only verifier modified the workspace; changes retained")
@@ -1293,6 +1299,30 @@ def _harness_result(cfg: RunnerConfig, test_path: str) -> str:
         return f"   could not run it ({e}); run it yourself"
     tail = "\n".join(f"   | {line}" for line in output.strip().splitlines()[-25:])
     return f"   result: {'PASSED' if passed else 'FAILED'}\n{tail}"
+
+
+REVIEW_DIFF_LIMIT = 40_000  # characters of diff shown inline; beyond this the verifier reads it
+
+
+def _review_changes(cfg: RunnerConfig, ticket: Ticket, test_path: str) -> str:
+    """The change under review, inline, and any changed file the sub-task did not name."""
+    changed = devops.changed_paths(cfg.repo_dir)
+    named = {*ticket.files_hint, test_path}
+    unnamed = [p for p in changed if p not in named]
+    lines = [f"Changed files: {', '.join(changed) or 'none'}."]
+    if unnamed:
+        lines.append(
+            "Changed files this sub-task does not name: "
+            + ", ".join(unnamed)
+            + ". Accept each only if this sub-task needs it. Moving work away from a file the "
+            "sub-task names, to satisfy some other check, is a defect: return rework_code."
+        )
+    diff = devops.review_diff(cfg.repo_dir, changed)
+    if len(diff) <= REVIEW_DIFF_LIMIT:
+        lines.append(f"The full change (`git diff HEAD`, new files included):\n```diff\n{diff}\n```")
+    else:
+        lines.append("The change is too large to show here: read it with `git diff HEAD`.")
+    return "\n".join(lines)
 
 
 def _run_gate(cfg: RunnerConfig, command: str) -> tuple[bool, str]:
