@@ -1066,12 +1066,22 @@ def _process_ticket(
                     changed = devops.changed_paths(cfg.repo_dir)
                     if store.scope_files is not None:
                         _scope_gate(cfg, store.scope_files, ticket, changed)
+                    path_commands = (
+                        _path_regression_commands(cfg, changed)
+                        if cfg.ticket_regression == "shared"
+                        else None
+                    )
                     if cfg.ticket_regression == "full" or (
                         cfg.ticket_regression != "focused"
+                        and not path_commands
                         and devops.shared_changes(cfg.repo_dir, changed, ticket.test_path)
                     ):
                         _regression_gate(cfg)
                         full_run = cfg.ticket_regression != "full"
+                    elif path_commands:
+                        _focused_gate(cfg, focused_test_command(cfg, ticket.test_path, changed))
+                        for command in path_commands:
+                            _focused_gate(cfg, command)
                     else:
                         _focused_gate(cfg, focused_test_command(cfg, ticket.test_path, changed))
                 except RegressionFailure as e:
@@ -1270,6 +1280,24 @@ def _regression_gate(cfg: RunnerConfig) -> None:
         raise RegressionFailure(
             f"regression gate failed; repair existing behaviour:\n{output[-3000:]}"
         )
+
+
+def _path_regression_commands(cfg: RunnerConfig, changed: list[str]) -> list[str] | None:
+    """The [ticket_regression_paths] commands covering every changed file, or None.
+
+    None when no table is set, nothing changed, or any changed file falls outside
+    every prefix: that ticket keeps the full-suite gate.
+    """
+    table = cfg.ticket_regression_paths
+    if not table or not changed:
+        return None
+    commands: list[str] = []
+    for path in changed:
+        matched = [command for prefix, command in table.items() if path.startswith(prefix)]
+        if not matched:
+            return None
+        commands += [c for c in matched if c not in commands]
+    return commands
 
 
 def _focused_gate(cfg: RunnerConfig, command: str) -> None:

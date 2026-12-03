@@ -205,6 +205,10 @@ HARD RULES:
 - Do NOT write any implementation code — the test is EXPECTED to fail right
   now. That is the point.
 - Do not modify any other test.
+- Stay inside this brief. The harness checks that your test fails now and
+  passes after the coder's change, and a separate verifier judges how robust
+  it is. Do not mutation-test it, build scratch harnesses, or re-read the
+  GitHub issue: everything you need is in this brief and the repository.
 
 {rules}
 When done, reply with ONLY this JSON (no prose):
@@ -290,7 +294,9 @@ def tester_step(
             rules=workspace_rules(cfg, ticket=True),
             feedback=extra,
         )
-        reply = client.run(prompt, role="builder.tester", session_name=f"tester-t{ticket.id}")
+        reply = client.run(
+            prompt, role="builder.tester", session_name=f"tester-t{ticket.id}", resume=True
+        )
         try:
             test_path = str(extract_json_object(reply)["test_path"])
         except (JsonExtractError, KeyError, TypeError) as e:
@@ -375,7 +381,9 @@ def coder_step(
             rules=workspace_rules(cfg, test_path),
             feedback=extra,
         )
-        client.run(prompt, role="builder.coder", session_name=f"coder-t{ticket.id}")
+        client.run(
+            prompt, role="builder.coder", session_name=f"coder-t{ticket.id}", resume=True
+        )
 
         if _current_hash(full) != test_hash:
             # restore the specification and reject the attempt

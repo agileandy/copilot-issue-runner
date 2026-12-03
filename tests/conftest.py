@@ -28,7 +28,7 @@ class FakeClient:
         self.script = list(script)
         self.calls = []
 
-    def run(self, prompt, role, read_only=False, session_name=None):
+    def run(self, prompt, role, read_only=False, session_name=None, resume=False):
         self.calls.append({"prompt": prompt, "role": role, "read_only": read_only})
         if not self.script:
             raise AssertionError(f"FakeClient exhausted; unexpected call for role {role}")

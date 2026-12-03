@@ -222,3 +222,63 @@ def test_agent_process_runs_with_uv_no_sync(tmp_path):
     client = CopilotClient(cfg, popen=recording_popen)
     client.run("check", role="verifier", read_only=True)
     assert captured.get("env", {}).get("UV_NO_SYNC") == "1"
+
+
+def _result(session_id):
+    return json.dumps({"type": "result", "sessionId": session_id, "exitCode": 0}) + "\n"
+
+
+def _recording_client(tmp_path, procs, token_source=None):
+    calls = []
+
+    def popen(argv, **kw):
+        calls.append({"argv": argv, "env": kw.get("env")})
+        return procs.pop(0)
+
+    cfg = RunnerConfig(repo_dir=tmp_path)
+    return CopilotClient(cfg, popen=popen, token_source=token_source), calls
+
+
+def test_resume_continues_the_last_session_of_the_same_name(tmp_path):
+    client, calls = _recording_client(
+        tmp_path, [FakeProc(SCRIPT + _result("sess-1")), FakeProc(SCRIPT + _result("sess-2"))]
+    )
+    client.run("q", role="builder.tester", session_name="tester-t1", resume=True)
+    client.run("again", role="builder.tester", session_name="tester-t1", resume=True)
+    assert not any(a.startswith("--resume") for a in calls[0]["argv"])
+    assert "--resume=sess-1" in calls[1]["argv"]
+
+
+def test_a_failed_resume_is_retried_in_a_fresh_session(tmp_path):
+    client, calls = _recording_client(
+        tmp_path,
+        [
+            FakeProc(SCRIPT + _result("sess-1")),
+            FakeProc("", returncode=1),
+            FakeProc(SCRIPT + _result("sess-3")),
+        ],
+    )
+    client.run("q", role="builder.coder", session_name="coder-t1", resume=True)
+    reply = client.run("again", role="builder.coder", session_name="coder-t1", resume=True)
+    assert reply == '{"test_path": "tests/test_x.py"}'
+    assert "--resume=sess-1" in calls[1]["argv"]
+    assert not any(a.startswith("--resume") for a in calls[2]["argv"])
+
+
+@pytest.mark.parametrize(
+    "isolate, token, expect_home",
+    [(True, "tok", True), (True, None, False), (False, "tok", False)],
+)
+def test_role_sessions_get_a_private_copilot_home_when_signed_in(
+    tmp_path, monkeypatch, isolate, token, expect_home
+):
+    for var in ("COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "COPILOT_HOME"):
+        monkeypatch.delenv(var, raising=False)
+    client, calls = _recording_client(tmp_path, [FakeProc(SCRIPT)], token_source=lambda: token)
+    client.config.isolate_copilot_home = isolate
+    client.run("q", role="planner")
+    env = calls[0]["env"]
+    assert ("COPILOT_HOME" in env, env.get("GH_TOKEN") if expect_home else None) == (
+        expect_home,
+        "tok" if expect_home else None,
+    )

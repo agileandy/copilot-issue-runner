@@ -273,7 +273,7 @@ def test_usage_file_written_even_when_the_run_blocks(git_repo, cfg):
             super().__init__(script)
             self.usage = UsageLedger()
 
-        def run(self, prompt, role, read_only=False, session_name=None):
+        def run(self, prompt, role, read_only=False, session_name=None, resume=False):
             self.usage.record(
                 role=role,
                 model=None,

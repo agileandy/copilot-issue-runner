@@ -379,7 +379,7 @@ def test_update_pull_request_runs_the_conflict_resolver_inside_the_pr_worktree(
             self.config = dataclasses.replace(cfg)
             self.repo_dirs = []
 
-        def run(self, prompt, role, read_only=False, session_name=None):
+        def run(self, prompt, role, read_only=False, session_name=None, resume=False):
             self.repo_dirs.append(self.config.repo_dir)
             (Path(self.config.repo_dir) / "impl.py").write_text("ours\n# and upstream\n")
             return '{"notes":"ok"}'

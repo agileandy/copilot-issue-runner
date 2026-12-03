@@ -238,7 +238,7 @@ def test_budget_stop_leaves_dependents_pending_not_blocked(git_repo, cfg):
     from issue_runner.budget import BudgetExhausted
 
     class BrokeClient(FakeClient):
-        def run(self, prompt, role, read_only=False, session_name=None):
+        def run(self, prompt, role, read_only=False, session_name=None, resume=False):
             if role == "builder.tester":
                 raise BudgetExhausted("run credit budget exhausted")
             return super().run(prompt, role, read_only, session_name)

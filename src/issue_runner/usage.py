@@ -269,9 +269,14 @@ class UsageLedger:
         return "usage — " + ", ".join(parts)
 
     def _role_entry(self, role: str, calls: int) -> str:
-        models = sorted({m for c in self.calls if c.role == role for m in c.models})
+        mine = [c for c in self.calls if c.role == role]
+        models = sorted({m for c in mine for m in c.models})
+        efforts = sorted({c.effort for c in mine if c.effort})
         entry = f"{role}={calls}"
-        return f"{entry} ({'/'.join(models)})" if models else entry
+        if not models:
+            return entry
+        label = "/".join(models) + (f" {'/'.join(efforts)}" if efforts else "")
+        return f"{entry} ({label})"
 
     def run_entry(self) -> dict:
         return {

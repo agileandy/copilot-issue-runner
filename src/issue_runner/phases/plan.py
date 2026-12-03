@@ -21,7 +21,13 @@ RULES for tickets:
 - Each ticket is small (roughly <=50 lines of production code).
 - Each ticket has exactly ONE logical test assertion — the single observable
   behaviour that proves the ticket done. Be concrete: name real functions,
-  inputs, and expected outputs from THIS codebase.
+  inputs, and expected outputs from THIS codebase. One parameterised test
+  (a table of cases checked by the same assertion) counts as one assertion,
+  so related cases of one behaviour belong in one ticket.
+- Every ticket costs a full test, code, verify and regression cycle. Plan the
+  FEWEST tickets that keep each one small: merge changes that touch the same
+  production files and the same test file into one ticket, and split only
+  where one change must exist before the next can be tested.
 - Every ticket must be provable from this repository and its tests alone.
   Proof on a deployed, Dev, live or running stack is a post-merge step the
   orchestrator owns, and no build round can produce it. Never put such a

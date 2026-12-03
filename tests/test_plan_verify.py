@@ -307,6 +307,12 @@ def test_workspace_rules_with_a_test_path_omits_the_full_suite_line(cfg):
     assert "Run the full suite with" not in workspace_rules(cfg, "tests/test_x.py")
 
 
+def test_workspace_rules_name_the_lint_command_only_when_set(cfg):
+    assert "Lint and format check" not in workspace_rules(cfg, "tests/test_x.py")
+    cfg.lint_cmd = "ruff check ."
+    assert "- Lint and format check: `ruff check .`" in workspace_rules(cfg, "tests/test_x.py")
+
+
 # --- ticket shapes (issue #43) -------------------------------------------------
 
 

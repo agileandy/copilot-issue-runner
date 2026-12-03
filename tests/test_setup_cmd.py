@@ -129,3 +129,15 @@ def test_setup_cmd_never_runs_tools_from_the_callers_activated_venv(tmp_path, mo
 def test_validate_config_rejects_a_zero_test_timeout(tmp_path):
     with pytest.raises(ConfigError, match="test_timeout_s must be a positive integer"):
         validate_config(RunnerConfig(repo_dir=tmp_path, test_timeout_s=0))
+
+
+def test_ticket_regression_paths_load_and_must_map_prefixes_to_commands(tmp_path):
+    (tmp_path / "runner.toml").write_text(
+        '[ticket_regression_paths]\n"frontend/" = "npm --prefix frontend test"\n'
+    )
+    assert load_config(tmp_path).ticket_regression_paths == {
+        "frontend/": "npm --prefix frontend test"
+    }
+    (tmp_path / "runner.toml").write_text('[ticket_regression_paths]\n"frontend/" = ""\n')
+    with pytest.raises(ConfigError, match="ticket_regression_paths"):
+        validate_config(load_config(tmp_path))
