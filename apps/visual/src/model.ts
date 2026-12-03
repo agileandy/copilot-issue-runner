@@ -382,6 +382,8 @@ export function summaryLines(summary: SummaryCore): string[] {
 /** Why the run stopped short: each blocked ticket, its causes, and run-level notes. */
 export function whyLines(summary: Summary): string[] {
   const lines: string[] = []
+  // an aborted run has no blocked ticket to explain it, only the error
+  if (summary.error) lines.push(`error ${summary.error.slice(0, 500)}`)
   for (const b of summary.blockedTickets) {
     lines.push(`ticket #${b.id} ${b.title}`)
     if (b.stage) lines.push(`stage ${b.stage}`)

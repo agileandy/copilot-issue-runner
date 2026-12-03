@@ -261,3 +261,61 @@ def test_regression_paths_replace_the_per_ticket_full_suite_for_covered_changes(
         else [cfg.regression_cmd]
     )
     assert commands == expected
+
+
+@pytest.mark.parametrize(
+    "first, calls", [("Error: Test timed out in 30000ms.", 2), ("AssertionError: 1 != 2", 1)]
+)
+def test_only_a_timed_out_gate_runs_once_more(tmp_path, monkeypatch, first, calls):
+    results = [(False, first), (True, "ok")]
+    seen = []
+
+    def fake(cfg_arg, command):
+        seen.append(command)
+        return results.pop(0)
+
+    monkeypatch.setattr("issue_runner.orchestrator.run_test_command", fake)
+    _env, cfg = sandbox(tmp_path)
+    try:
+        orchestrator._focused_gate(cfg, "suite")
+    except orchestrator.RegressionFailure:
+        pass
+    assert len(seen) == calls
+
+
+def test_a_repeated_send_back_asks_the_coder_to_resolve_the_conflict(tmp_path):
+    env, cfg = sandbox(tmp_path, max_rounds=3)
+    repo = env.repo_dir
+
+    def test():
+        (repo / "tests" / "test_added.py").write_text(
+            "def test_added():\n    from added import added\n\n    assert added() == 42\n"
+        )
+
+    def code():
+        (repo / "added.py").write_text("def added():\n    return 42\n")
+
+    plan = {
+        "summary": "Add behavior",
+        "tickets": [{"title": "add", "description": "d", "test_assertion": "added() == 42"}],
+    }
+    rework = '{"verdict":"rework_code","reasons":["r"],"code_feedback":"use the other file"}'
+    client = FakeClient(
+        [
+            (json.dumps(plan), None),
+            (json.dumps({"test_path": "tests/test_added.py"}), test),
+            ('{"changed_files":["added.py"]}', code),
+            (rework, None),
+            ('{"changed_files":["added.py"]}', None),
+            (rework, None),
+            ('{"changed_files":["added.py"]}', None),
+            ('{"verdict":"pass","reasons":["ok"]}', None),
+        ]
+    )
+
+    run_issue(cfg, client, ISSUE)
+
+    coder = [c["prompt"] for c in client.calls if c["role"] == "builder.coder"]
+    verifier = [c["prompt"] for c in client.calls if c["role"] == "verifier"]
+    assert ["second rework_code in a row" in p for p in coder] == [False, False, True]
+    assert all("result: PASSED" in p for p in verifier)

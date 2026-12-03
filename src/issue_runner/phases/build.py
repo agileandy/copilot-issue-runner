@@ -229,7 +229,10 @@ repository's existing conventions.
 
 HARD RULES:
 - Do NOT modify the test file in any way. It is the specification.
-- Do not break other existing tests.
+- Do not break other existing tests. If an existing test (not the one above)
+  pins behaviour this sub-task deliberately changes, update that test's
+  expectation minimally and name it in your notes. Never weaken or delete a
+  test only to make it pass.
 - Minimal, focused change — no drive-by refactoring.
 
 {rules}

@@ -180,6 +180,7 @@ class Ticket:
     adopted_commits: list[str] = field(default_factory=list)
     plan_phase: int | None = None  # --plan-from-issue: the plan phase this task belongs to
     plan_task: str | None = None  # --plan-from-issue: the task's text, which finds its checkbox
+    last_verdict: str = ""  # the verifier's last send-back, to spot a repeat
 
     def __post_init__(self) -> None:
         self.status = self._status
