@@ -45,10 +45,12 @@ it already read. A resumed call that fails for any reason but a timeout is
 retried once in a fresh session.
 """
 
+import atexit
 import json
 import logging
 import os
 import queue
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -472,6 +474,7 @@ class CopilotClient:
             token = None if has_token else self.token_source()
             if has_token or token:
                 home = tempfile.mkdtemp(prefix="issue-runner-copilot-home-")
+                atexit.register(shutil.rmtree, home, ignore_errors=True)
                 self._isolation = {"COPILOT_HOME": home} | ({"GH_TOKEN": token} if token else {})
             else:
                 log.warning(
