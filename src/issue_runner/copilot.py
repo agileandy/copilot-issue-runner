@@ -31,6 +31,18 @@ a whole rather than only `git branch -D`.
 already approves every shell command, so no per-command `--allow-tool` rule is
 added: the denials seen in practice were paths outside the worktree, which an
 allow rule cannot fix and the worktree's own toolchain removes.
+
+With `isolate_copilot_home` (the default) every invocation runs in a private
+COPILOT_HOME made for this client, signed in through GH_TOKEN from `gh auth
+token` when no token variable is set. The user's personal instructions,
+skills, extensions and hooks therefore stay out of role sessions; repository
+instructions still load from the worktree. Without a token the client keeps
+the user's own home.
+
+`run(..., resume=True)` continues the last session this client ran under the
+same session name (`--resume=<id>`), so a tester or coder sent back keeps what
+it already read. A resumed call that fails for any reason but a timeout is
+retried once in a fresh session.
 """
 
 import json
@@ -39,6 +51,7 @@ import os
 import queue
 import signal
 import subprocess
+import tempfile
 import threading
 import time
 from collections import deque
@@ -55,6 +68,8 @@ log = logging.getLogger("issue_runner")
 ALWAYS_DENY = ("shell(git push)",)
 # agents' `uv run` reuses the existing environment instead of locking the project
 AGENT_ENV = {"UV_NO_SYNC": "1"}
+# any of these signs the CLI in without a stored login, in this order of precedence
+TOKEN_VARS = ("COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")
 # git subcommands that change refs, the index, the worktree or configuration
 MUTATING_GIT = (
     "commit",
@@ -97,10 +112,22 @@ class CopilotError(RuntimeError):
 
 
 class CopilotClient:
-    def __init__(self, config: RunnerConfig, runner=subprocess.run, popen=subprocess.Popen):
+    def __init__(
+        self,
+        config: RunnerConfig,
+        runner=subprocess.run,
+        popen=subprocess.Popen,
+        token_source=None,
+    ):
         self.config = config
         self.runner = runner
         self.popen = popen
+        # only the real CLI asks gh for a token; an injected transport must inject one too
+        self.token_source = token_source or (
+            _gh_token if popen is subprocess.Popen else (lambda: None)
+        )
+        self.sessions: dict[str, str] = {}  # session name -> last copilot session id
+        self._isolation: dict[str, str] | None = None
         # only an injected runner takes the unmetered plain path; production never does
         self.plain_transport = runner is not subprocess.run
         self.budget = RunBudget(limit=config.max_run_credits, per_call=config.max_ai_credits or 1)
@@ -112,6 +139,7 @@ class CopilotClient:
         role: str,
         read_only: bool = False,
         session_name: str | None = None,
+        resume: bool = False,
     ) -> str:
         """Run one model call, retrying a blank reply.
 
@@ -121,6 +149,18 @@ class CopilotClient:
         is. Every attempt is still budgeted and accounted — a wasted call is
         real spend.
         """
+        resume_id = self.sessions.get(session_name) if resume and session_name else None
+        if resume_id:
+            try:
+                reply = self._attempt(prompt, role, read_only, session_name, resume_id)
+            except CopilotError as e:
+                if "timed out" in str(e):
+                    raise
+                log.warning("resuming session %s failed, starting fresh: %s", resume_id, e)
+                self.sessions.pop(session_name, None)
+            else:
+                if reply:
+                    return reply
         attempts = max(0, self.config.empty_reply_retries) + 1
         for attempt in range(1, attempts + 1):
             reply = self._attempt(prompt, role, read_only, session_name)
@@ -143,11 +183,14 @@ class CopilotClient:
         role: str,
         read_only: bool,
         session_name: str | None,
+        resume_id: str | None = None,
     ) -> str:
         structured = not self.plain_transport
         self.config.control.check()
         self.budget.check()  # never start a call the run limit has already reached
-        argv = self._build_argv(prompt, role, read_only, session_name, structured=structured)
+        argv = self._build_argv(
+            prompt, role, read_only, session_name, structured=structured, resume_id=resume_id
+        )
         role_cfg = self.config.role(role)
         emit(
             self.config.events,
@@ -191,6 +234,8 @@ class CopilotClient:
         elapsed = round(time.monotonic() - started, 1)
         reply = (reply or "").strip()
         ok = returncode == 0 and bool(reply)
+        if ok and session_name and progress.get("session_id"):
+            self.sessions[session_name] = progress["session_id"]
         self._record(role, role_cfg, session_name, started, ok=ok, usage=usage, elapsed=elapsed)
         emit(
             self.config.events,
@@ -230,7 +275,7 @@ class CopilotClient:
                 text=True,
                 timeout=self.config.timeout,
                 cwd=str(self.config.repo_dir),
-                env=dict(os.environ, **AGENT_ENV),
+                env=self._agent_env(),
             )
         except subprocess.TimeoutExpired as e:
             raise CopilotError(
@@ -261,7 +306,7 @@ class CopilotClient:
                 stderr=subprocess.PIPE,
                 text=True,
                 cwd=str(self.config.repo_dir),
-                env=dict(os.environ, **AGENT_ENV),
+                env=self._agent_env(),
                 # own a process group so a timeout can reap the whole tool tree by id
                 start_new_session=True,
             )
@@ -319,6 +364,9 @@ class CopilotClient:
                 if line is None:
                     break
                 raw.append(line)
+                session_id = _result_session_id(line)
+                if session_id:
+                    progress["session_id"] = session_id
                 chunk, message, fail, call_usage, is_event = _parse_event_line(line, detail=True)
                 saw_event = saw_event or is_event
                 if chunk:
@@ -414,9 +462,30 @@ class CopilotClient:
 
     # --- argv ----------------------------------------------------------------
 
-    def _build_argv(self, prompt, role, read_only, session_name, structured=True):
+    def _agent_env(self) -> dict[str, str]:
+        env = dict(os.environ, **AGENT_ENV)
+        if not self.config.isolate_copilot_home:
+            return env
+        if self._isolation is None:
+            # decided once per client: one private home for the run, so resume finds it
+            has_token = any(env.get(v) for v in TOKEN_VARS)
+            token = None if has_token else self.token_source()
+            if has_token or token:
+                home = tempfile.mkdtemp(prefix="issue-runner-copilot-home-")
+                self._isolation = {"COPILOT_HOME": home} | ({"GH_TOKEN": token} if token else {})
+            else:
+                log.warning(
+                    "no GitHub token for an isolated COPILOT_HOME; role sessions use "
+                    "your own Copilot home, with its personal instructions and skills"
+                )
+                self._isolation = {}
+        return env | self._isolation
+
+    def _build_argv(self, prompt, role, read_only, session_name, structured=True, resume_id=None):
         cfg = self.config
         argv = [cfg.copilot_cmd, "-p", prompt]
+        if resume_id:
+            argv.append(f"--resume={resume_id}")
         argv += ["--output-format", "json"] if structured else ["-s"]
         argv += [
             "--allow-all-tools",
@@ -502,6 +571,32 @@ def _extract_usage(data: dict) -> dict:
     if isinstance(model, str) and model:
         usage["models"] = [model]
     return usage
+
+
+def _gh_token() -> str | None:
+    """The gh CLI's token, or None when gh is missing or signed out."""
+    try:
+        result = subprocess.run(
+            ["gh", "auth", "token"], capture_output=True, text=True, timeout=30, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    token = result.stdout.strip()
+    return token if result.returncode == 0 and token else None
+
+
+def _result_session_id(line: str) -> str | None:
+    """The session id from copilot's final `result` event, if this line is one."""
+    if '"result"' not in line or '"sessionId"' not in line:
+        return None
+    try:
+        event = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+    if isinstance(event, dict) and event.get("type") == "result":
+        session_id = event.get("sessionId")
+        return session_id if isinstance(session_id, str) and session_id else None
+    return None
 
 
 def _parse_event_line(line: str, detail: bool = False):

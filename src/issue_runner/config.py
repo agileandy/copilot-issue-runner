@@ -104,6 +104,14 @@ class RunnerConfig:
     regression_cmd: str | None = None
     test_timeout_s: int = 1800  # seconds per test_cmd / regression_cmd run
     ticket_regression: str = "shared"  # per-ticket full suite: shared, focused or full
+    # [ticket_regression_paths]: path prefix -> the per-ticket command for changes under it. A
+    # ticket whose changed files all match a prefix runs those commands instead of the full
+    # suite, which still runs once on the final tree before the PR.
+    ticket_regression_paths: dict[str, str] = field(default_factory=dict)
+    lint_cmd: str | None = None  # named in agent briefs so roles do not rediscover it
+    # run role sessions in a private COPILOT_HOME, so personal instructions, skills,
+    # extensions and hooks stay out of them; repository instructions still load
+    isolate_copilot_home: bool = True
     # commands that prepare a run worktree instead of the discovered toolchain steps
     setup_cmd: list[str] | None = None
     isolate_worktree: bool = True
@@ -175,6 +183,8 @@ def load_config(repo_dir: Path, config_path: Path | None = None) -> RunnerConfig
         "regression_cmd",
         "test_timeout_s",
         "ticket_regression",
+        "lint_cmd",
+        "isolate_copilot_home",
         "isolate_worktree",
         "max_rounds",
         "max_tickets",
@@ -201,6 +211,11 @@ def load_config(repo_dir: Path, config_path: Path | None = None) -> RunnerConfig
         cfg.roles[role_name] = RoleConfig(
             model=role_data.get("model"), effort=role_data.get("effort")
         )
+    if "ticket_regression_paths" in data:
+        table = data["ticket_regression_paths"]
+        if not isinstance(table, dict):
+            raise ConfigError("[ticket_regression_paths] must be a table")
+        cfg.ticket_regression_paths = dict(table)
     if "deploy" in data:
         cfg.deploy_settings = _load_deploy(data["deploy"])
     if "pre_pr" in data:
@@ -250,13 +265,20 @@ def validate_config(cfg: RunnerConfig) -> None:
         raise ConfigError("regression_cmd must be a non-empty command")
     if cfg.ticket_regression not in ("shared", "focused", "full"):
         raise ConfigError("ticket_regression must be one of: shared, focused, full")
+    for prefix, command in cfg.ticket_regression_paths.items():
+        if not prefix.strip() or not isinstance(command, str) or not command.strip():
+            raise ConfigError("[ticket_regression_paths] maps a path prefix to a non-empty command")
+        if "{test_path}" in command:
+            raise ConfigError("[ticket_regression_paths] commands take no {test_path} selector")
+    if cfg.lint_cmd is not None and (not isinstance(cfg.lint_cmd, str) or not cfg.lint_cmd.strip()):
+        raise ConfigError("lint_cmd must be a non-empty command")
     if cfg.setup_cmd is not None and (
         not isinstance(cfg.setup_cmd, list)
         or not cfg.setup_cmd
         or not all(isinstance(c, str) and c.strip() for c in cfg.setup_cmd)
     ):
         raise ConfigError("setup_cmd must be a command or a list of non-empty commands")
-    for name in ("isolate_worktree", "provision"):
+    for name in ("isolate_worktree", "provision", "isolate_copilot_home"):
         if type(getattr(cfg, name)) is not bool:
             raise ConfigError(f"{name} must be true or false")
     _validate_deploy(cfg.deploy_settings)

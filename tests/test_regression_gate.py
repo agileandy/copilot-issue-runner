@@ -229,3 +229,35 @@ def test_failing_focused_gate_hands_the_ticket_back(tmp_path):
         "regression gate failed; repair existing behaviour" in blocked_reason
         and (report.done, report.blocked) == (0, 1)
     )
+
+
+@pytest.mark.parametrize("covered", [True, False])
+def test_regression_paths_replace_the_per_ticket_full_suite_for_covered_changes(
+    tmp_path, monkeypatch, covered
+):
+    _env, cfg, client = regression_scenario(tmp_path, break_existing=False)
+    path_cmd = cfg.test_cmd.format(test_path="tests/test_existing.py")
+    cfg.ticket_regression_paths = {"feature.py": path_cmd, "tests/": path_cmd}
+    if not covered:
+        cfg.ticket_regression_paths = {"tests/": path_cmd}
+    real = orchestrator.run_test_command
+    commands = []
+
+    def recording(cfg_arg, command):
+        commands.append(command)
+        return real(cfg_arg, command)
+
+    monkeypatch.setattr("issue_runner.orchestrator.run_test_command", recording)
+
+    run_issue(cfg, client, ISSUE)
+
+    expected = (
+        [
+            cfg.test_cmd.format(test_path="tests/test_added.py tests/test_existing.py"),
+            path_cmd,
+            cfg.regression_cmd,
+        ]
+        if covered
+        else [cfg.regression_cmd]
+    )
+    assert commands == expected

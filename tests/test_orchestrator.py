@@ -226,7 +226,7 @@ def test_copilot_error_blocks_ticket_not_run(git_repo, cfg):
     from issue_runner.copilot import CopilotError
 
     class ExplodingClient(FakeClient):
-        def run(self, prompt, role, read_only=False, session_name=None):
+        def run(self, prompt, role, read_only=False, session_name=None, resume=False):
             if role == "builder.tester":
                 raise CopilotError("copilot timed out")
             return super().run(prompt, role, read_only, session_name)
@@ -579,7 +579,7 @@ def test_budget_exhaustion_stops_the_run_and_saves_resumable_state(git_repo, cfg
             super().__init__(script)
             self.allowance = allowance
 
-        def run(self, prompt, role, read_only=False, session_name=None):
+        def run(self, prompt, role, read_only=False, session_name=None, resume=False):
             if len(self.calls) >= self.allowance:
                 raise BudgetExhausted("run credit budget exhausted: 3/3 credits spent")
             return super().run(prompt, role, read_only, session_name)
@@ -611,7 +611,7 @@ def test_budget_exhaustion_does_not_start_later_tickets(git_repo, cfg):
     from issue_runner.budget import BudgetExhausted
 
     class ImmediatelyBrokeClient(FakeClient):
-        def run(self, prompt, role, read_only=False, session_name=None):
+        def run(self, prompt, role, read_only=False, session_name=None, resume=False):
             if role == "builder.tester":
                 raise BudgetExhausted("run credit budget exhausted")
             return super().run(prompt, role, read_only, session_name)
@@ -634,7 +634,7 @@ def test_budget_exhaustion_skips_the_pull_request(git_repo, cfg, pull_requests):
     cfg.repo = "owner/repo"
 
     class BrokeClient(FakeClient):
-        def run(self, prompt, role, read_only=False, session_name=None):
+        def run(self, prompt, role, read_only=False, session_name=None, resume=False):
             if role == "builder.tester":
                 raise BudgetExhausted("run credit budget exhausted")
             return super().run(prompt, role, read_only, session_name)

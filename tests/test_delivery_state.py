@@ -167,7 +167,7 @@ def test_a_deploy_run_with_blocked_tickets_fails_the_tickets_gate(git_repo, cfg)
     from issue_runner.copilot import CopilotError
 
     class ExplodingClient(FakeClient):
-        def run(self, prompt, role, read_only=False, session_name=None):
+        def run(self, prompt, role, read_only=False, session_name=None, resume=False):
             if role == "builder.tester":
                 raise CopilotError("copilot timed out")
             return super().run(prompt, role, read_only, session_name)

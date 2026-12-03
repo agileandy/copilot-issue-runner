@@ -40,10 +40,15 @@ def workspace_rules(
                 "- Also run the existing tests that import the modules you change, "
                 "with the same command."
             ),
-            "- Do not run the full suite; the harness runs it once at the end of the run.",
+            (
+                "- Do not run the full suite; the harness runs the regression checks after "
+                "the verifier passes, and the full suite before the pull request."
+            ),
         ]
     elif regression:
         lines.append(f"- Run the full suite with: `{regression}`")
+    if cfg.lint_cmd:
+        lines.append(f"- Lint and format check: `{cfg.lint_cmd}`")
     lines += [
         (
             "- Never call the primary checkout's .venv or node_modules. This workspace has "

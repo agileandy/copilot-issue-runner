@@ -110,6 +110,8 @@ def live_demo(tmp_path):
         ISSUE_RUNNER_DEMO_DELAY="0",
         FAKE_GH_DATA=str(data),
         TMPDIR=str(tmp_path),
+        # a set token keeps the isolated Copilot home from asking the fake gh for one
+        GH_TOKEN="test-token",
     )
     return fixture, data, env
 

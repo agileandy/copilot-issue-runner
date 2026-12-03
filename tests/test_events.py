@@ -144,7 +144,7 @@ def test_run_finished_explains_blocked_tickets(git_repo, cfg):  # noqa: F811
     from issue_runner.copilot import CopilotError
 
     class ExplodingClient(FakeClient):
-        def run(self, prompt, role, read_only=False, session_name=None):
+        def run(self, prompt, role, read_only=False, session_name=None, resume=False):
             if role == "builder.tester":
                 raise CopilotError("copilot timed out")
             return super().run(prompt, role, read_only, session_name)
