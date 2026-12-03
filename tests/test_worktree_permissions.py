@@ -310,8 +310,8 @@ def test_isolated_run_uses_a_feature_branch_and_briefs_every_agent(tmp_path):
         assert "Use uv, never pip." in prompt, role
         assert "If a tool call is denied, try one different approach, then report" in prompt
         assert "never repeat it" in prompt, role
-    assert f"Run the full suite with: `{cfg.regression_cmd}`" in client.prompts["planner"]
-    for role in ("builder.tester", "builder.coder", "verifier"):
+    assert "you have no shell" in client.prompts["planner"]
+    for role in ("planner", "builder.tester", "builder.coder", "verifier"):
         assert "Run the full suite with" not in client.prompts[role], role
     assert "<test_path>" in client.prompts["builder.tester"]
     test_path = load_store(env).tickets[0].test_path
@@ -347,3 +347,11 @@ def test_in_flight_legacy_issue_branch_still_resumes_and_commits(tmp_path):
     assert git(workspace, "branch", "--show-current") == legacy
     assert "feature/17-add-statistics" not in git(env.repo_dir, "branch", "--list")
     assert TicketStore(env.repo_dir / ".issue-runner", issue_ref="17").load()
+
+
+@pytest.mark.parametrize("planner_shell, denied", [(False, True), (True, False)])
+def test_the_planner_has_no_shell_unless_configured(tmp_path, planner_shell, denied):
+    cfg = RunnerConfig(repo_dir=tmp_path, planner_shell=planner_shell)
+    argv = CopilotClient(cfg)._build_argv("p", "planner", True, "planner", structured=True)
+    rules = [argv[i + 1] for i, a in enumerate(argv) if a == "--deny-tool"]
+    assert ("shell" in rules, "shell" in _argv(tmp_path, "verifier", True)) == (denied, False)

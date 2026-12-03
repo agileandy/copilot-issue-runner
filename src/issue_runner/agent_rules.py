@@ -23,7 +23,7 @@ def test_commands(cfg: RunnerConfig, test_path: str | None = None) -> tuple[str,
 
 
 def workspace_rules(
-    cfg: RunnerConfig, test_path: str | None = None, *, ticket: bool = False
+    cfg: RunnerConfig, test_path: str | None = None, *, ticket: bool = False, can_run: bool = True
 ) -> str:
     focused, regression = test_commands(cfg, test_path)
     lines = [
@@ -32,9 +32,11 @@ def workspace_rules(
             f"- Your workspace is {Path(cfg.repo_dir)}. Run every command from it and never "
             "cd to, read from or run tools in any other checkout."
         ),
-        f"- Run the test for this sub-task with: `{focused}`",
     ]
-    if ticket or test_path:
+    if not can_run:
+        pass  # a role without a shell gets no commands to run
+    elif ticket or test_path:
+        lines.append(f"- Run the test for this sub-task with: `{focused}`")
         lines += [
             (
                 "- Also run the existing tests that import the modules you change, "
@@ -45,9 +47,11 @@ def workspace_rules(
                 "the verifier passes, and the full suite before the pull request."
             ),
         ]
-    elif regression:
-        lines.append(f"- Run the full suite with: `{regression}`")
-    if cfg.lint_cmd:
+    else:
+        lines.append(f"- Run the test for this sub-task with: `{focused}`")
+        if regression:
+            lines.append(f"- Run the full suite with: `{regression}`")
+    if cfg.lint_cmd and can_run:
         lines.append(f"- Lint and format check: `{cfg.lint_cmd}`")
     lines += [
         (
