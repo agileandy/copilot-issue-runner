@@ -45,7 +45,11 @@ Judge, in this order:
 1. Is the test ROBUST? It must genuinely exercise the asserted behaviour,
    cover the relevant edge cases for this ticket, use exactly one logical
    assertion, and not be a stub or tautology.
-2. Does the implementation actually pass the test? Run it: `{test_cmd}`
+2. Does the implementation pass the test? The harness ran `{test_cmd}` just
+   before this review:
+{harness_result}
+   Trust that result. Run tests yourself only if the code or that output looks
+   wrong; the harness runs the regression checks after you pass the ticket.
 
 Judge only what this repository and its tests can prove. Proof on a deployed,
 Dev, live or running stack is a post-merge step the orchestrator owns, and no
@@ -53,6 +57,15 @@ build round can produce it. Never return "refine_test" or "rework_code" for
 missing live, Dev, deployed or running-stack evidence, even when the ticket
 text or a repository instruction file (such as AGENTS.md) asks for it. Every
 other repository rule still applies.
+
+Send work back only for a real gap in THIS sub-task's behaviour or its test.
+Never send it back for:
+- how many expect calls check one behaviour (a guard plus one expectation, or
+  one parameterised table, is one logical assertion);
+- behaviour that belongs to another sub-task;
+- style, naming or wording.
+A minimal edit to another existing test is acceptable when this sub-task
+deliberately changes the behaviour that test pins.
 
 Choose exactly one verdict:
 - "refine_test"  -> the test is weak, a stub, or misses edge cases (explain in test_feedback)
@@ -76,6 +89,7 @@ def verify_step(
     ticket: Ticket,
     test_path: str,
     journal: Journal | None = None,
+    harness_result: str = "   (not available: run the test yourself)",
 ) -> Verdict:
     journal = journal or Journal()
     thread = journal.thread(ticket)
@@ -89,6 +103,7 @@ def verify_step(
             test_assertion=ticket.test_assertion,
             test_path=test_path,
             test_cmd=cfg.test_cmd.format(test_path=test_path),
+            harness_result=harness_result,
             thread=thread_line,
             rules=workspace_rules(cfg, test_path),
             feedback=extra,

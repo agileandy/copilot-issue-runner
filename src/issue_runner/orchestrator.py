@@ -13,6 +13,7 @@ import base64
 import hashlib
 import logging
 import os
+import re
 import signal
 import subprocess
 from contextlib import ExitStack
@@ -1014,8 +1015,11 @@ def _process_ticket(
                 continue
 
             if ticket.phase == "verifier":
+                harness_result = _harness_result(cfg, test_path)
                 before = devops.workspace_digest(cfg.repo_dir)
-                verdict = verify_step(client, cfg, ticket, test_path, journal=journal)
+                verdict = verify_step(
+                    client, cfg, ticket, test_path, journal=journal, harness_result=harness_result
+                )
                 if devops.workspace_digest(cfg.repo_dir) != before:
                     raise BuildError("read-only verifier modified the workspace; changes retained")
                 log.info(
@@ -1034,6 +1038,7 @@ def _process_ticket(
                 if verdict.verdict == "pass":
                     ticket.approved_digest = before
                     ticket.phase = "regression"
+                    ticket.last_verdict = ""
                     journal.post(
                         ticket,
                         "verifier",
@@ -1045,6 +1050,15 @@ def _process_ticket(
                     continue
                 ticket.test_feedback = verdict.test_feedback
                 ticket.code_feedback = verdict.code_feedback
+                if verdict.verdict == ticket.last_verdict:
+                    # the same send-back twice running: the fix may conflict with
+                    # something outside the ticket, which retrying alone never resolves
+                    note = REPEAT_NOTE.format(verdict=verdict.verdict)
+                    if verdict.verdict == "refine_test":
+                        ticket.test_feedback = f"{ticket.test_feedback}\n\n{note}".strip()
+                    else:
+                        ticket.code_feedback = f"{ticket.code_feedback}\n\n{note}".strip()
+                ticket.last_verdict = verdict.verdict
                 ticket.phase = "refine_test" if verdict.verdict == "refine_test" else "coder"
                 journal.post(
                     ticket,
@@ -1261,6 +1275,36 @@ def _scope_gate(cfg: RunnerConfig, patterns: list[str], ticket: Ticket, changed:
         )
 
 
+REPEAT_NOTE = (
+    "This is the second {verdict} in a row for the same sub-task. If what the "
+    "verifier asks for conflicts with an existing test or file outside this "
+    "sub-task, resolve that conflict: update the conflicting test minimally when "
+    "this sub-task deliberately changes the behaviour it pins, and say so in your notes."
+)
+# a test runner's own timeout: under heavy load a passing test can exceed it
+_TIMEOUT = re.compile(r"timed out|timeout of \d+ ?ms|ETIMEDOUT", re.IGNORECASE)
+
+
+def _harness_result(cfg: RunnerConfig, test_path: str) -> str:
+    """The ticket's test, run by the harness, as the verifier's evidence."""
+    try:
+        passed, output = run_tests(cfg, test_path)
+    except BuildError as e:
+        return f"   could not run it ({e}); run it yourself"
+    tail = "\n".join(f"   | {line}" for line in output.strip().splitlines()[-25:])
+    return f"   result: {'PASSED' if passed else 'FAILED'}\n{tail}"
+
+
+def _run_gate(cfg: RunnerConfig, command: str) -> tuple[bool, str]:
+    """Run a gate command, once more if its only failure looks like a load timeout."""
+    passed, output = run_test_command(cfg, command)
+    if not passed and _TIMEOUT.search(output):
+        log.warning("gate timed out under load; running it once more: %s", command)
+        cfg.control.check()
+        passed, output = run_test_command(cfg, command)
+    return passed, output
+
+
 def _regression_gate(cfg: RunnerConfig) -> None:
     cfg.control.check()
     command = cfg.regression_cmd or detect_regression_cmd(cfg.repo_dir)
@@ -1271,7 +1315,7 @@ def _regression_gate(cfg: RunnerConfig) -> None:
     if "{test_path}" in command:
         raise BuildError("regression_cmd must run the suite without a {test_path} selector")
     try:
-        passed, output = run_test_command(cfg, command)
+        passed, output = _run_gate(cfg, command)
     except BuildError:
         cfg.control.check()
         raise
@@ -1303,7 +1347,7 @@ def _path_regression_commands(cfg: RunnerConfig, changed: list[str]) -> list[str
 def _focused_gate(cfg: RunnerConfig, command: str) -> None:
     cfg.control.check()
     try:
-        passed, output = run_test_command(cfg, command)
+        passed, output = _run_gate(cfg, command)
     except BuildError:
         cfg.control.check()
         raise

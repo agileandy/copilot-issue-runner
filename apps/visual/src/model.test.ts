@@ -368,6 +368,15 @@ test("the why section lists each blocked ticket, its causes and run notes", () =
   ])
 })
 
+test("an aborted run says why it stopped", () => {
+  const state = initialState()
+  applyEvent(state, {
+    kind: "run_finished",
+    payload: { done: 0, blocked: 0, error: "regression gate failed; repair existing behaviour" },
+  })
+  expect(model.whyLines(state.summary!)).toEqual(["error regression gate failed; repair existing behaviour"])
+})
+
 test("a --deploy run shows its delivery stages in the pipeline", () => {
   const state = initialState()
   applyEvent(state, { kind: "phase", payload: { name: "reviewing" } })
