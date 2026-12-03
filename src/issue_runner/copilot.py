@@ -516,7 +516,8 @@ class CopilotClient:
             argv += ["--effort", role_cfg.effort]
         if cfg.max_ai_credits:
             argv += ["--max-ai-credits", str(cfg.max_ai_credits)]
-        if session_name:
+        # copilot rejects --name with --resume; a resumed session keeps its name anyway
+        if session_name and not resume_id:
             argv += ["--name", session_name]
         return argv
 
