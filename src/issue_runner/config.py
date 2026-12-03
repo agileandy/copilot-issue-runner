@@ -112,6 +112,8 @@ class RunnerConfig:
     # run role sessions in a private COPILOT_HOME, so personal instructions, skills,
     # extensions and hooks stay out of them; repository instructions still load
     isolate_copilot_home: bool = True
+    # the planner reads and searches files only; true gives it a shell again
+    planner_shell: bool = False
     # commands that prepare a run worktree instead of the discovered toolchain steps
     setup_cmd: list[str] | None = None
     isolate_worktree: bool = True
@@ -185,6 +187,7 @@ def load_config(repo_dir: Path, config_path: Path | None = None) -> RunnerConfig
         "ticket_regression",
         "lint_cmd",
         "isolate_copilot_home",
+        "planner_shell",
         "isolate_worktree",
         "max_rounds",
         "max_tickets",
@@ -278,7 +281,7 @@ def validate_config(cfg: RunnerConfig) -> None:
         or not all(isinstance(c, str) and c.strip() for c in cfg.setup_cmd)
     ):
         raise ConfigError("setup_cmd must be a command or a list of non-empty commands")
-    for name in ("isolate_worktree", "provision", "isolate_copilot_home"):
+    for name in ("isolate_worktree", "provision", "isolate_copilot_home", "planner_shell"):
         if type(getattr(cfg, name)) is not bool:
             raise ConfigError(f"{name} must be true or false")
     _validate_deploy(cfg.deploy_settings)

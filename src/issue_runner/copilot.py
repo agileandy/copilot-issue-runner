@@ -506,6 +506,8 @@ class CopilotClient:
         deny = list(ALWAYS_DENY)
         if read_only:
             deny += [rule for rule in READ_ONLY_DENY if rule not in deny]
+        if role == "planner" and not cfg.planner_shell:
+            deny.append("shell")
         for tool in deny:
             argv += ["--deny-tool", tool]
 

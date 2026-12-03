@@ -253,7 +253,12 @@ def test_plan_rejects_dependencies_on_tickets_that_do_not_exist(cfg, depends_on)
 
 
 def test_plan_prompt_without_criteria_is_unchanged(cfg):
-    from issue_runner.phases.plan import PLAN_PROMPT, TICKET_RULES, build_plan_prompt
+    from issue_runner.phases.plan import (
+        PLAN_PROMPT,
+        PLANNER_NO_SHELL,
+        TICKET_RULES,
+        build_plan_prompt,
+    )
 
     prompt = build_plan_prompt(ISSUE, cfg)
     assert "Acceptance criteria" not in prompt
@@ -264,7 +269,8 @@ def test_plan_prompt_without_criteria_is_unchanged(cfg):
         number=ISSUE["number"],
         title=ISSUE["title"],
         body=ISSUE["body"],
-        rules=workspace_rules(cfg),
+        rules=workspace_rules(cfg, can_run=False),
+        shell_note=PLANNER_NO_SHELL,
         feedback="",
     )
 

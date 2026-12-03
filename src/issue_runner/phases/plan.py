@@ -36,6 +36,12 @@ RULES for tickets:
 - Order tickets so earlier ones never depend on later ones.
 - Do NOT write any code or modify any file. Planning only."""
 
+PLANNER_NO_SHELL = """You can read and search files, but you have no shell. Plan from the code and
+tests as written: do not try to run tests, linters, builds or scripts, or to
+simulate them. Where you are unsure how a tool or test will behave, write that
+into the ticket description as something the tester or coder must check.
+"""
+
 PLAN_PROMPT = """\
 You are the planner in an automated TDD pipeline working on this repository.
 
@@ -45,7 +51,7 @@ GitHub issue #{number}: {title}
 
 Explore the codebase (read-only) and produce a detailed, atomic implementation
 plan for this issue as an ordered list of sub-task tickets.
-
+{shell_note}
 {ticket_rules}
 
 {rules}{criteria}
@@ -96,7 +102,7 @@ Tickets already built:
 
 Explore the codebase (read-only) and plan ADDITIONAL tickets that make every
 listed criterion met.
-
+{shell_note}
 {ticket_rules}
 - Number the new tickets from {first_id}. "depends_on" may name built tickets.
 - Name the criteria each new ticket proves in its "criteria" list. Every listed
@@ -156,7 +162,8 @@ def build_plan_prompt(issue: dict, cfg: RunnerConfig, criteria=None, feedback: s
         title=issue["title"],
         body=issue["body"],
         ticket_rules=TICKET_RULES,
-        rules=workspace_rules(cfg),
+        rules=workspace_rules(cfg, can_run=cfg.planner_shell),
+        shell_note="" if cfg.planner_shell else PLANNER_NO_SHELL,
         criteria=block,
         feedback=feedback,
     )
@@ -201,7 +208,8 @@ def plan_extra(
                 f"{t.id}. {t.title} (criteria: {', '.join(t.criteria) or 'none'})" for t in existing
             ),
             ticket_rules=TICKET_RULES,
-            rules=workspace_rules(cfg),
+            rules=workspace_rules(cfg, can_run=cfg.planner_shell),
+        shell_note="" if cfg.planner_shell else PLANNER_NO_SHELL,
             first_id=first_id,
             feedback=extra,
         )
