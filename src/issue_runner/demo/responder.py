@@ -114,6 +114,12 @@ VERDICT_REFINE = {
     "reasons": ["the test only covers odd-length input"],
     "test_feedback": "cover the even-length case, where the two middle values are averaged",
     "code_feedback": "",
+    "blocking": [
+        {
+            "requirement": "averaging the two middle values for even-length input",
+            "problem": "no test case has even-length input",
+        }
+    ],
 }
 
 VERDICT_PASS_MEAN = {

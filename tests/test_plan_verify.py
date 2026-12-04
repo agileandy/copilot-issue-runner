@@ -59,7 +59,13 @@ def _ticket():
 @pytest.mark.parametrize("verdict", ["pass", "refine_test", "rework_code"])
 def test_verify_step_parses_verdicts(cfg, verdict):
     reply = json.dumps(
-        {"verdict": verdict, "reasons": ["r"], "test_feedback": "tf", "code_feedback": "cf"}
+        {
+            "verdict": verdict,
+            "reasons": ["r"],
+            "test_feedback": "tf",
+            "code_feedback": "cf",
+            "blocking": [{"requirement": "S1", "problem": "p"}],
+        }
     )
     client = FakeClient([(reply, None)])
     v = verify_step(client, cfg, _ticket(), "test_x.py")
@@ -360,3 +366,31 @@ def test_plan_step_rejects_non_list_files_hint(cfg):
     client = FakeClient([(bad, None), (bad, None)])
     with pytest.raises(PlanError, match="'files_hint' must be a list of strings"):
         plan_step(client, cfg, ISSUE)
+
+
+@pytest.mark.parametrize(
+    "requirement, outcome",
+    [
+        ("Return the age in whole days", "rework_code"),
+        ("S1: existing tests", "rework_code"),
+        ("a == 1", "pass"),
+        ("make the test stronger", "pass"),
+    ],
+)
+def test_a_send_back_must_quote_the_ticket_or_a_standing_rule(cfg, requirement, outcome):
+    ticket = Ticket(
+        id=1, title="t", description="return the age in whole days.", test_assertion="a == 1"
+    )
+    reply = json.dumps(
+        {
+            "verdict": "rework_code",
+            "reasons": ["r"],
+            "code_feedback": "c",
+            "blocking": [{"requirement": requirement, "problem": "p"}],
+        }
+    )
+    client = FakeClient([(reply, None), (reply, None)])
+
+    v = verify_step(client, cfg, ticket, "test_x.py")
+
+    assert (v.verdict, bool(v.advisory)) == (outcome, outcome == "pass")

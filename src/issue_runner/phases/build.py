@@ -204,7 +204,10 @@ HARD RULES:
 - One logical assertion only (setup/guard code is fine).
 - Do NOT write any implementation code — the test is EXPECTED to fail right
   now. That is the point.
-- Do not modify any other test.
+- Do not modify any other test, except existing tests that assert behaviour
+  this sub-task deliberately changes (for example a function it splits, renames
+  or removes). Tests left asserting the old behaviour are a defect, so update
+  them in the same change.
 - Stay inside this brief. The harness checks that your test fails now and
   passes after the coder's change, and a separate verifier judges how robust
   it is. Do not mutation-test it, build scratch harnesses, or re-read the

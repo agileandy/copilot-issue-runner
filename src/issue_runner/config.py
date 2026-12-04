@@ -112,6 +112,9 @@ class RunnerConfig:
     # run role sessions in a private COPILOT_HOME, so personal instructions, skills,
     # extensions and hooks stay out of them; repository instructions still load
     isolate_copilot_home: bool = True
+    # personal instruction files (globs, ~ allowed) still given to isolated role sessions,
+    # for example scope rules kept outside the repository
+    role_instructions: list[str] = field(default_factory=list)
     # the planner reads and searches files only; true gives it a shell again
     planner_shell: bool = False
     # the verifier judges from the inline diff and the harness's test run; true restores its shell
@@ -189,6 +192,7 @@ def load_config(repo_dir: Path, config_path: Path | None = None) -> RunnerConfig
         "ticket_regression",
         "lint_cmd",
         "isolate_copilot_home",
+        "role_instructions",
         "planner_shell",
         "verifier_shell",
         "isolate_worktree",
@@ -276,6 +280,10 @@ def validate_config(cfg: RunnerConfig) -> None:
             raise ConfigError("[ticket_regression_paths] maps a path prefix to a non-empty command")
         if "{test_path}" in command:
             raise ConfigError("[ticket_regression_paths] commands take no {test_path} selector")
+    if not isinstance(cfg.role_instructions, list) or not all(
+        isinstance(p, str) and p.strip() for p in cfg.role_instructions
+    ):
+        raise ConfigError("role_instructions must be a list of file paths or globs")
     if cfg.lint_cmd is not None and (not isinstance(cfg.lint_cmd, str) or not cfg.lint_cmd.strip()):
         raise ConfigError("lint_cmd must be a non-empty command")
     if cfg.setup_cmd is not None and (

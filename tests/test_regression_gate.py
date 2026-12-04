@@ -299,7 +299,14 @@ def test_a_repeated_send_back_asks_the_coder_to_resolve_the_conflict(tmp_path):
         "summary": "Add behavior",
         "tickets": [{"title": "add", "description": "d", "test_assertion": "added() == 42"}],
     }
-    rework = '{"verdict":"rework_code","reasons":["r"],"code_feedback":"use the other file"}'
+    rework = json.dumps(
+        {
+            "verdict": "rework_code",
+            "reasons": ["r"],
+            "code_feedback": "use the other file",
+            "blocking": [{"requirement": "S3", "problem": "wrong file"}],
+        }
+    )
     client = FakeClient(
         [
             (json.dumps(plan), None),
