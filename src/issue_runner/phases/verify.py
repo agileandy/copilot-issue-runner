@@ -23,11 +23,22 @@ class Verdict:
     code_feedback: str = ""
 
 
-VERIFY_PROMPT = """\
-You are the verifier in an automated TDD pipeline working on this repository.
+ACCESS_SHELL = """\
 You have read-only access, but you MAY run the test suite via shell commands.
 Read-only git (`git status`, `git diff`, `git log`, `git show`) is allowed; git
-commands that change the repository are denied.
+commands that change the repository are denied."""
+ACCESS_READ_ONLY = """\
+You have no shell: you cannot run tests or commands. Judge from the change shown
+below, the harness's test result and the files you read with your view and
+search tools."""
+TRUST_SHELL = """Trust that result. Run tests yourself only if the code or that output looks
+   wrong; the harness runs the regression checks after you pass the ticket."""
+TRUST_READ_ONLY = """Trust that result. The harness runs the regression checks after you pass
+   the ticket."""
+
+VERIFY_PROMPT = """\
+You are the verifier in an automated TDD pipeline working on this repository.
+{access}
 
 Sub-task under review: {title}
 Description: {description}
@@ -36,10 +47,7 @@ The test lives at: {test_path}
 The implementation is the uncommitted change in the current working tree:
 {changes}
 
-Earlier rounds of this sub-task, if any, are recorded on its own issue:
-{thread}
-Read that thread before judging, so you do not repeat feedback that has already
-been given or re-reject something you previously accepted.
+{history}
 
 Judge, in this order:
 1. Is the test ROBUST? It must genuinely exercise the asserted behaviour,
@@ -48,8 +56,7 @@ Judge, in this order:
 2. Does the implementation pass the test? The harness ran `{test_cmd}` just
    before this review:
 {harness_result}
-   Trust that result. Run tests yourself only if the code or that output looks
-   wrong; the harness runs the regression checks after you pass the ticket.
+   {trust}
 
 Judge only what this repository and its tests can prove. Proof on a deployed,
 Dev, live or running stack is a post-merge step the orchestrator owns, and no
@@ -89,12 +96,27 @@ def verify_step(
     ticket: Ticket,
     test_path: str,
     journal: Journal | None = None,
-    harness_result: str = "   (not available: run the test yourself)",
+    harness_result: str = "   (not available)",
     changes: str = "`git status` and `git diff HEAD` show it.",
 ) -> Verdict:
     journal = journal or Journal()
-    thread = journal.thread(ticket)
-    thread_line = f"  {thread}" if thread else "  (no issue thread for this run)"
+    if cfg.verifier_shell:
+        thread = journal.thread(ticket)
+        history = (
+            "Earlier rounds of this sub-task, if any, are recorded on its own issue:\n"
+            f"  {thread or '(no issue thread for this run)'}\n"
+            "Read that thread before judging, so you do not repeat feedback that has already\n"
+            "been given or re-reject something you previously accepted."
+        )
+    else:
+        transcript = journal.transcript(ticket)
+        history = (
+            "Earlier rounds of this sub-task, oldest first. Do not repeat feedback that has\n"
+            "already been given or re-reject something you previously accepted:\n"
+            + transcript
+            if transcript
+            else "This is the first review of this sub-task."
+        )
     extra = ""
     last_error = "no attempt"
     for _ in range(2):
@@ -106,8 +128,10 @@ def verify_step(
             test_cmd=cfg.test_cmd.format(test_path=test_path),
             harness_result=harness_result,
             changes=changes,
-            thread=thread_line,
-            rules=workspace_rules(cfg, test_path),
+            history=history,
+            access=ACCESS_SHELL if cfg.verifier_shell else ACCESS_READ_ONLY,
+            trust=TRUST_SHELL if cfg.verifier_shell else TRUST_READ_ONLY,
+            rules=workspace_rules(cfg, test_path, can_run=cfg.verifier_shell),
             feedback=extra,
         )
         reply = client.run(

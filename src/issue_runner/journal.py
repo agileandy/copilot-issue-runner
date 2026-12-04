@@ -42,6 +42,8 @@ class Journal:
     def __init__(self, backend=None):
         self.backend = backend if hasattr(backend, "comment") else None
         self._last: dict[int, str] = {}
+        # every message of this run per ticket, so a role without a shell can be given them
+        self._history: dict[int, list[str]] = {}
 
     def thread(self, ticket) -> str | None:
         """The command an agent runs to read this ticket's transcript.
@@ -54,9 +56,20 @@ class Journal:
         ref = getattr(self.backend, "thread_ref", None)
         return ref(ticket) if ref else None
 
+    def transcript(self, ticket, limit: int = 8000) -> str:
+        """This run's messages for the ticket, oldest first, keeping the newest `limit` chars."""
+        text = "\n\n".join(self._history.get(ticket.id, []))
+        return text if len(text) <= limit else "(earlier messages omitted)\n" + text[-limit:]
+
     def post(self, ticket, sender: str, recipient: str, body: str, heading: str = "") -> bool:
         """Append one message to the ticket's transcript. Never raises."""
-        if self.backend is None or not getattr(ticket, "github_issue", None) or not body.strip():
+        if not body.strip():
+            return False
+        history = self._history.setdefault(ticket.id, [])
+        message = format_message(ticket, sender, recipient, body, heading)
+        if not history or history[-1] != message:
+            history.append(message)
+        if self.backend is None or not getattr(ticket, "github_issue", None):
             return False
         # A retry loop can produce the identical rejection several times over.
         # Posting each one buries the thread the agents are told to read, so an
