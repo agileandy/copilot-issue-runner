@@ -25,3 +25,6 @@ factory/f_data/sssf.db
 factory/f_data/sssf.db-wal
 factory/f_data/sssf.db-shm
 # --- end factory ---
+
+# run summaries the visual display saves into its working directory
+run-summary-*.md
