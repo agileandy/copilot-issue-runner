@@ -160,6 +160,7 @@ def test_the_verifier_is_told_where_the_history_is(repo, cfg):
     verdict = json.dumps({"verdict": "pass", "reasons": ["fine"]})
     client = FakeClient([(verdict, None)])
 
+    cfg.verifier_shell = True
     verify_step(client, cfg, ticket(), "test_subtract.py", journal=Journal(RecordingBackend()))
 
     assert "gh issue view 77 -R owner/repo --comments" in client.calls[0]["prompt"]
@@ -170,9 +171,24 @@ def test_the_verifier_prompt_is_honest_when_there_is_no_thread(repo, cfg):
     verdict = json.dumps({"verdict": "pass", "reasons": ["fine"]})
     client = FakeClient([(verdict, None)])
 
+    cfg.verifier_shell = True
     verify_step(client, cfg, ticket(issue=None), "test_subtract.py", journal=Journal(None))
 
     assert "no issue thread" in client.calls[0]["prompt"]
+
+
+def test_a_verifier_without_a_shell_is_given_the_earlier_rounds(repo, cfg):
+    (repo / "test_subtract.py").write_text("assert PASS")
+    verdict = json.dumps({"verdict": "pass", "reasons": ["fine"]})
+    journal = Journal(None)
+    client = FakeClient([(verdict, None), (verdict, None)])
+
+    verify_step(client, cfg, ticket(issue=None), "test_subtract.py", journal=journal)
+    journal.post(ticket(issue=None), "verifier", "builder.coder", "use the shared helper", "rework")
+    verify_step(client, cfg, ticket(issue=None), "test_subtract.py", journal=journal)
+
+    first, second = (c["prompt"] for c in client.calls)
+    assert ("first review" in first, "use the shared helper" in second) == (True, True)
 
 
 def test_a_message_names_the_speakers_and_the_round():

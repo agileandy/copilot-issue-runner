@@ -1321,7 +1321,11 @@ def _review_changes(cfg: RunnerConfig, ticket: Ticket, test_path: str) -> str:
     if len(diff) <= REVIEW_DIFF_LIMIT:
         lines.append(f"The full change (`git diff HEAD`, new files included):\n```diff\n{diff}\n```")
     else:
-        lines.append("The change is too large to show here: read it with `git diff HEAD`.")
+        lines.append(
+            "The change is too large to show here: read it with `git diff HEAD`."
+            if cfg.verifier_shell
+            else "The change is too large to show here: read the changed files listed above."
+        )
     return "\n".join(lines)
 
 

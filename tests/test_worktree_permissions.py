@@ -86,9 +86,11 @@ def test_builder_argv_is_pinned(tmp_path):
 def test_verifier_argv_is_pinned(tmp_path):
     argv = _argv(tmp_path, "verifier", read_only=True)
     print("verifier argv:", argv)
-    expected_deny = ["shell(git push)", "write"] + [
-        f"shell(git {verb})" for verb in MUTATING_GIT if verb != "push"
-    ]
+    expected_deny = (
+        ["shell(git push)", "write"]
+        + [f"shell(git {verb})" for verb in MUTATING_GIT if verb != "push"]
+        + ["shell"]
+    )
     assert _flag_values(argv, "--deny-tool") == expected_deny
     assert argv[: argv.index("--deny-tool")] == [
         "copilot",
@@ -316,8 +318,9 @@ def test_isolated_run_uses_a_feature_branch_and_briefs_every_agent(tmp_path):
     assert "<test_path>" in client.prompts["builder.tester"]
     test_path = load_store(env).tickets[0].test_path
     focused = cfg.test_cmd.format(test_path=test_path)
-    for role in ("builder.coder", "verifier"):
-        assert f"Run the test for this sub-task with: `{focused}`" in client.prompts[role]
+    assert f"Run the test for this sub-task with: `{focused}`" in client.prompts["builder.coder"]
+    assert "Run the test for this sub-task with" not in client.prompts["verifier"]
+    assert "You have no shell" in client.prompts["verifier"]
     assert "denied — read the files directly" not in client.prompts["verifier"]
     assert "`git diff HEAD`" in client.prompts["verifier"]
 
@@ -349,9 +352,13 @@ def test_in_flight_legacy_issue_branch_still_resumes_and_commits(tmp_path):
     assert TicketStore(env.repo_dir / ".issue-runner", issue_ref="17").load()
 
 
-@pytest.mark.parametrize("planner_shell, denied", [(False, True), (True, False)])
-def test_the_planner_has_no_shell_unless_configured(tmp_path, planner_shell, denied):
-    cfg = RunnerConfig(repo_dir=tmp_path, planner_shell=planner_shell)
-    argv = CopilotClient(cfg)._build_argv("p", "planner", True, "planner", structured=True)
+@pytest.mark.parametrize("role", ["planner", "verifier"])
+@pytest.mark.parametrize("shell_on", [False, True])
+def test_the_planner_and_verifier_have_no_shell_unless_configured(tmp_path, role, shell_on):
+    cfg = RunnerConfig(repo_dir=tmp_path, **{f"{role}_shell": shell_on})
+    argv = CopilotClient(cfg)._build_argv("p", role, True, role, structured=True)
     rules = [argv[i + 1] for i, a in enumerate(argv) if a == "--deny-tool"]
-    assert ("shell" in rules, "shell" in _argv(tmp_path, "verifier", True)) == (denied, False)
+    assert ("shell" in rules, "shell" in _argv(tmp_path, "builder.coder", False)) == (
+        not shell_on,
+        False,
+    )
