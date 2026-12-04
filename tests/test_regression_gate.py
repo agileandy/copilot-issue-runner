@@ -264,9 +264,10 @@ def test_regression_paths_replace_the_per_ticket_full_suite_for_covered_changes(
 
 
 @pytest.mark.parametrize(
-    "first, calls", [("Error: Test timed out in 30000ms.", 2), ("AssertionError: 1 != 2", 1)]
+    "first, calls, fails",
+    [("Error: Test timed out in 30000ms.", 2, False), ("AssertionError: 1 != 2", 1, True)],
 )
-def test_only_a_timed_out_gate_runs_once_more(tmp_path, monkeypatch, first, calls):
+def test_only_a_timed_out_gate_runs_once_more(tmp_path, monkeypatch, first, calls, fails):
     results = [(False, first), (True, "ok")]
     seen = []
 
@@ -276,11 +277,12 @@ def test_only_a_timed_out_gate_runs_once_more(tmp_path, monkeypatch, first, call
 
     monkeypatch.setattr("issue_runner.orchestrator.run_test_command", fake)
     _env, cfg = sandbox(tmp_path)
+    failed = False
     try:
         orchestrator._focused_gate(cfg, "suite")
     except orchestrator.RegressionFailure:
-        pass
-    assert len(seen) == calls
+        failed = True
+    assert (len(seen), failed) == (calls, fails)
 
 
 def test_a_repeated_send_back_asks_the_coder_to_resolve_the_conflict(tmp_path):
