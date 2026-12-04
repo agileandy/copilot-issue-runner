@@ -660,3 +660,15 @@ def test_two_fix_rounds_both_appear_in_the_final_pr_body(env, git_repo):  # noqa
         "### Review round 1",
         "### Review round 2",
     ]
+
+
+def test_the_review_arbiter_is_not_told_to_run_tests_it_cannot_run(tmp_path):
+    from issue_runner.config import RunnerConfig
+    from tests.conftest import FakeClient
+
+    client = FakeClient([('{"agree": true, "reason": "fine"}', None)])
+    finding = review.Finding(kind="thread", ref="t1", where="a.py:1", text="rename this")
+
+    review.agrees(client, RunnerConfig(repo_dir=tmp_path), finding, "out of scope")
+
+    assert "Run the test for this sub-task" not in client.calls[0]["prompt"]

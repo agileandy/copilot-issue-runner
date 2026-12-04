@@ -266,7 +266,10 @@ def agrees(client, cfg: RunnerConfig, finding: Finding, reason: str) -> tuple[bo
     """A read-only second opinion on declining a review comment."""
     reply = client.run(
         AGREE_PROMPT.format(
-            where=finding.where, comment=finding.text, reason=reason, rules=workspace_rules(cfg)
+            where=finding.where,
+            comment=finding.text,
+            reason=reason,
+            rules=workspace_rules(cfg, can_run=cfg.verifier_shell),
         ),
         role="verifier",
         read_only=True,
