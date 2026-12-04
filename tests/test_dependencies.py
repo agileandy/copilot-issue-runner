@@ -132,7 +132,15 @@ def implement(repo):
 
 
 def verdict(v):
-    return json.dumps({"verdict": v, "reasons": ["r"], "test_feedback": "t", "code_feedback": "c"})
+    return json.dumps(
+        {
+            "verdict": v,
+            "reasons": ["r"],
+            "test_feedback": "t",
+            "code_feedback": "c",
+            "blocking": [{"requirement": "S2", "problem": "r"}] if v != "pass" else [],
+        }
+    )
 
 
 def test_dependent_ticket_runs_after_its_prerequisite(git_repo, cfg):

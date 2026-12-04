@@ -1,5 +1,6 @@
 import io
 import json
+from pathlib import Path
 
 import pytest
 
@@ -283,3 +284,17 @@ def test_role_sessions_get_a_private_copilot_home_when_signed_in(
         expect_home,
         "tok" if expect_home else None,
     )
+
+
+def test_allowlisted_personal_instructions_reach_the_isolated_home(tmp_path, monkeypatch):
+    for var in ("COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "COPILOT_HOME"):
+        monkeypatch.delenv(var, raising=False)
+    personal = tmp_path / "personal"
+    personal.mkdir()
+    (personal / "scope.instructions.md").write_text("only touch the dashboard")
+    (personal / "other.md").write_text("not this")
+    client, calls = _recording_client(tmp_path, [FakeProc(SCRIPT)], token_source=lambda: "tok")
+    client.config.role_instructions = [str(personal / "*.instructions.md")]
+    client.run("q", role="planner")
+    copied = sorted(p.name for p in (Path(calls[0]["env"]["COPILOT_HOME"]) / "instructions").iterdir())
+    assert copied == ["scope.instructions.md"]

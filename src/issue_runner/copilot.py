@@ -46,6 +46,7 @@ retried once in a fresh session.
 """
 
 import atexit
+import glob
 import json
 import logging
 import os
@@ -475,6 +476,7 @@ class CopilotClient:
             if has_token or token:
                 home = tempfile.mkdtemp(prefix="issue-runner-copilot-home-")
                 atexit.register(shutil.rmtree, home, ignore_errors=True)
+                _copy_instructions(self.config.role_instructions, Path(home) / "instructions")
                 self._isolation = {"COPILOT_HOME": home} | ({"GH_TOKEN": token} if token else {})
             else:
                 log.warning(
@@ -579,6 +581,18 @@ def _extract_usage(data: dict) -> dict:
     if isinstance(model, str) and model:
         usage["models"] = [model]
     return usage
+
+
+def _copy_instructions(patterns: list[str], target: Path) -> None:
+    """Copy allowlisted personal instruction files into an isolated home."""
+    for pattern in patterns:
+        expanded = os.path.expanduser(pattern)
+        matches = sorted(glob.glob(expanded))
+        if not matches:
+            log.warning("role_instructions: nothing matches %s", pattern)
+        for match in matches:
+            target.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(match, target / Path(match).name)
 
 
 def _gh_token() -> str | None:

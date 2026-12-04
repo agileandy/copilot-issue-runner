@@ -1045,6 +1045,10 @@ def _process_ticket(
                     ticket.approved_digest = before
                     ticket.phase = "regression"
                     ticket.last_verdict = ""
+                    if getattr(verdict, "advisory", None):
+                        # kept for the human reviewer: advice the loop deliberately did not act on
+                        note = f"ticket {ticket.id} advisory: " + "; ".join(verdict.advisory)
+                        report.details.append(note[:400])
                     journal.post(
                         ticket,
                         "verifier",
@@ -1233,6 +1237,10 @@ def _verdict_body(verdict) -> str:
         parts.append(f"**For builder.tester:**\n{verdict.test_feedback}")
     if verdict.code_feedback:
         parts.append(f"**For builder.coder:**\n{verdict.code_feedback}")
+    if getattr(verdict, "advisory", None):
+        parts.append(
+            "**Advisory (not blocking):**\n" + "\n".join(f"- {a}" for a in verdict.advisory)
+        )
     return "\n\n".join(parts)
 
 

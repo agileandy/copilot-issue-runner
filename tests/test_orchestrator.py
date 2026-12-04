@@ -30,7 +30,15 @@ def plan_reply():
 
 
 def verdict(v, tf="make it stronger", cf="fix the code"):
-    return json.dumps({"verdict": v, "reasons": ["r"], "test_feedback": tf, "code_feedback": cf})
+    return json.dumps(
+        {
+            "verdict": v,
+            "reasons": ["r"],
+            "test_feedback": tf,
+            "code_feedback": cf,
+            "blocking": [{"requirement": "S2", "problem": "r"}] if v != "pass" else [],
+        }
+    )
 
 
 def test_render_flow_snapshot_contract():
