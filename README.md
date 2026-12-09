@@ -64,6 +64,31 @@ regression_cmd = "uv run pytest -q"        # runs the whole suite
 [Test command](#test-command) and [Worktree toolchain](#worktree-toolchain) cover the
 detail, and [runner.example.toml](runner.example.toml) lists every setting.
 
+### Choose the models
+
+Each role uses your Copilot CLI's default model unless you set one. Run `copilot` and
+type `/model` to see the models your plan offers. A run uses four roles, and each can
+have its own model and reasoning effort in `runner.toml`:
+
+```toml
+[roles.planner]
+model = "claude-sonnet-4.5"
+
+[roles."builder.tester"]
+model = "gpt-5-mini"
+
+[roles."builder.coder"]
+model = "claude-sonnet-4.5"
+
+[roles.verifier]
+model = "gpt-5-mini"
+effort = "low"
+```
+
+Spell the role names exactly as shown: the runner ignores a misspelled role without
+a warning. For a single run, `--model M --effort E` sets every role, and
+`--role-model verifier=M` sets one role. Both override `runner.toml`.
+
 ### Run it
 
 From a clean checkout of your repository, for issue 17:
