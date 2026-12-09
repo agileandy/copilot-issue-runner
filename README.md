@@ -36,7 +36,8 @@ To update later, run `uv tool upgrade issue-runner`.
 
 ### Set up your repository (once)
 
-Copy this `runner.toml` to the repository root and commit it:
+Copy this repository's [runner.toml](runner.toml) to your repository root and commit
+it. Leave out its `test_cmd` line, which is for this repository's own tests. It holds:
 
 ```toml
 # Stop at local commits: you push the branch and open the pull request yourself.
