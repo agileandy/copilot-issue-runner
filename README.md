@@ -36,24 +36,69 @@ To update later, run `uv tool upgrade issue-runner`.
 
 ### Set up your repository (once)
 
-Add a `runner.toml` at the repository root and commit it:
+Copy this `runner.toml` to the repository root and commit it:
 
 ```toml
-open_pr = false         # stop at local commits: you push and open the PR yourself
-github_tickets = false  # keep the plan local (true posts each step as a GitHub sub-issue)
+# Stop at local commits: you push the branch and open the pull request yourself.
+open_pr = false
+# Keep the plan local. true posts each step as a GitHub sub-issue.
+github_tickets = false
+
+# A plan with more steps than this stops before building: split the issue.
+max_tickets = 15
+# Stop once a run has spent this many credits. Run the same command to continue.
+max_run_credits = 2500
+
+[roles.planner]
+model = "claude-opus-5.5"
+effort = "high"
+
+[roles."builder.tester"]
+model = "claude-opus-5.5"
+effort = "high"
+
+[roles."builder.coder"]
+model = "claude-opus-5.5"
+effort = "high"
+
+[roles.verifier]
+model = "claude-opus-5.5"
+effort = "high"
 ```
 
-Both default to `true`. By default the runner pushes the branch and opens the pull
-request itself when every step passes. It never merges.
+The runner refuses to start when the checkout has uncommitted or untracked files,
+so commit the file before the first run.
 
-The runner refuses to start when the checkout has uncommitted or untracked files. Without a `runner.toml`, pass
-`--no-pr --no-github-tickets` on every run instead.
+These values come from the author's own runs from November to early December 2026:
+
+- `open_pr` and `github_tickets` default to `true`. By default the runner pushes the
+  branch and opens the pull request itself when every step passes. It never merges.
+- A typical build run took 6 steps and spent about 630 credits. One run in ten spent
+  more than 2,350, so `max_run_credits = 2500` stops only unusually large runs. Fewer than
+  one run in twenty planned more than 15 steps.
+- `claude-opus-5.5` at high effort did most of those runs in every role. The
+  alternative tester models cost more per call: `claude-sonnet-5.5` averaged about
+  145 credits and nearly 10 minutes per call, against 29 credits and about a minute
+  for `claude-opus-5.5`.
+
+### Choose the models
+
+A run uses the four roles above. Run `copilot` and type `/model` to see the models
+your plan offers, then change any `model` line to one of them. A model your plan does
+not offer stops the run at its first call, before any credits are spent. Remove a
+role's table to use your Copilot CLI's default model for it.
+
+Spell the role names exactly as shown: the runner ignores a misspelled role without
+a warning. For a single run, `--model M --effort E` sets every role, and
+`--role-model verifier=M` sets one role. Both override `runner.toml`.
+
+### Test command and setup
 
 The runner finds your test command from your project files: `pyproject.toml` runs
 pytest, a `package.json` test script runs `npm test`, `go.mod` runs `go test` and
 `Cargo.toml` runs `cargo test`. It also installs dependencies into each run's copy of
 the code: `uv sync` for a `uv.lock`, a `.venv` for `requirements*.txt` files and
-`npm ci` for a `package-lock.json`. If it guesses wrong, set the commands in
+`npm ci` for a `package-lock.json`. If it guesses wrong, add the commands to
 `runner.toml`:
 
 ```toml
@@ -63,31 +108,6 @@ regression_cmd = "uv run pytest -q"        # runs the whole suite
 
 [Test command](#test-command) and [Worktree toolchain](#worktree-toolchain) cover the
 detail, and [runner.example.toml](runner.example.toml) lists every setting.
-
-### Choose the models
-
-Each role uses your Copilot CLI's default model unless you set one. Run `copilot` and
-type `/model` to see the models your plan offers. A run uses four roles, and each can
-have its own model and reasoning effort in `runner.toml`:
-
-```toml
-[roles.planner]
-model = "claude-sonnet-4.5"
-
-[roles."builder.tester"]
-model = "gpt-5-mini"
-
-[roles."builder.coder"]
-model = "claude-sonnet-4.5"
-
-[roles.verifier]
-model = "gpt-5-mini"
-effort = "low"
-```
-
-Spell the role names exactly as shown: the runner ignores a misspelled role without
-a warning. For a single run, `--model M --effort E` sets every role, and
-`--role-model verifier=M` sets one role. Both override `runner.toml`.
 
 ### Run it
 
@@ -100,7 +120,7 @@ gh-runner 17 --visual      # the same, with the live terminal display (needs Bun
 ```
 
 The issue only needs to describe the change you want. Each run uses your own Copilot
-requests. `--max-run-credits 300` stops a run once it has spent that many credits.
+requests, up to the `max_run_credits` cap.
 Ctrl+C stops a run cleanly. Running the same command again resumes it.
 
 ### What a run does
