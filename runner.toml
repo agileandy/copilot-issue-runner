@@ -1,1 +1,33 @@
+# Defaults for the runner, taken from the author's own build runs (see "Set up your
+# repository" in README.md). Copy this file to your repository root and commit it.
+# runner.example.toml lists every setting.
+
+# Stop at local commits: you push the branch and open the pull request yourself.
+open_pr = false
+# Keep the plan local. true posts each step as a GitHub sub-issue.
+github_tickets = false
+
+# A plan with more steps than this stops before building: split the issue.
+max_tickets = 15
+# Stop once a run has spent this many credits. Run the same command to continue.
+max_run_credits = 2500
+
+# This repository's own test command. Leave it out of yours: the runner detects one.
 test_cmd = "uv run pytest {test_path} -q"
+
+# Run `copilot` and type /model to see the models your plan offers.
+[roles.planner]
+model = "claude-opus-5.5"
+effort = "high"
+
+[roles."builder.tester"]
+model = "claude-opus-5.5"
+effort = "high"
+
+[roles."builder.coder"]
+model = "claude-opus-5.5"
+effort = "high"
+
+[roles.verifier]
+model = "claude-opus-5.5"
+effort = "high"

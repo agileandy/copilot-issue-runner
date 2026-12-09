@@ -127,7 +127,7 @@
   <rect x="60" y="1358" width="640" height="122" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="2"/>
   <text x="84" y="1388" class="stage" fill="#57606a">GUARDRAILS</text>
   <text x="84" y="1416" class="small">• Agents cannot run <tspan class="code">git push</tspan>. Only the runner publishes.</text>
-  <text x="84" y="1441" class="small">• Optional credit cap per run: <tspan class="code">--max-run-credits 300</tspan></text>
+  <text x="84" y="1441" class="small">• Credit cap per run: <tspan class="code">max_run_credits = 2500</tspan></text>
   <text x="84" y="1466" class="small">• Ctrl+C stops cleanly. Run the same command again to resume.</text>
 
   <rect x="720" y="1358" width="420" height="122" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="2"/>
