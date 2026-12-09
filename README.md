@@ -7,6 +7,108 @@ strict three-phase TDD pipeline to implement a GitHub issue:
 clean workspace -> plan -> per ticket: [ tester -> coder -> verifier -> regression gate -> commit ]
 ```
 
+You give it an issue number. It plans the work, writes each test before the code,
+checks every change against your test suite and commits the result to a local branch.
+The quick start below stops there: you review the branch, then push it and open the
+pull request yourself.
+
+[![How the runner works: plan, build test first, test and commit, finish with one branch](docs/runner-infographic.svg)](docs/runner-infographic.svg)
+
+## Quick start
+
+### What you need
+
+- Linux, macOS or WSL, with `git` and [uv](https://docs.astral.sh/uv/).
+- The [GitHub CLI](https://cli.github.com/), logged in (`gh auth login`). The runner
+  reads the issue with it.
+- [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/set-up/install-copilot-cli),
+  logged in, on a Copilot plan your organisation allows it for.
+- Optional: [Bun](https://bun.sh), only for the `--visual` display.
+
+### Install
+
+```bash
+uv tool install git+https://github.com/agileandy/copilot-issue-runner
+gh-runner --help
+```
+
+To update later, run `uv tool upgrade issue-runner`.
+
+### Set up your repository (once)
+
+Add a `runner.toml` at the repository root and commit it:
+
+```toml
+open_pr = false         # stop at local commits: you push and open the PR yourself
+github_tickets = false  # keep the plan local (true posts each step as a GitHub sub-issue)
+```
+
+Both default to `true`. By default the runner pushes the branch and opens the pull
+request itself when every step passes. It never merges.
+
+The runner refuses to start when the checkout has uncommitted or untracked files. Without a `runner.toml`, pass
+`--no-pr --no-github-tickets` on every run instead.
+
+The runner finds your test command from your project files: `pyproject.toml` runs
+pytest, a `package.json` test script runs `npm test`, `go.mod` runs `go test` and
+`Cargo.toml` runs `cargo test`. It also installs dependencies into each run's copy of
+the code: `uv sync` for a `uv.lock`, a `.venv` for `requirements*.txt` files and
+`npm ci` for a `package-lock.json`. If it guesses wrong, set the commands in
+`runner.toml`:
+
+```toml
+test_cmd = "uv run pytest {test_path} -q"  # runs one test file; {test_path} is filled in
+regression_cmd = "uv run pytest -q"        # runs the whole suite
+```
+
+[Test command](#test-command) and [Worktree toolchain](#worktree-toolchain) cover the
+detail, and [runner.example.toml](runner.example.toml) lists every setting.
+
+### Run it
+
+From a clean checkout of your repository, for issue 17:
+
+```bash
+gh-runner 17 --plan-only   # plan the issue, print the steps and stop
+gh-runner 17               # plan, build and test it
+gh-runner 17 --visual      # the same, with the live terminal display (needs Bun)
+```
+
+The issue only needs to describe the change you want. Each run uses your own Copilot
+requests. `--max-run-credits 300` stops a run once it has spent that many credits.
+Ctrl+C stops a run cleanly. Running the same command again resumes it.
+
+### What a run does
+
+1. **Plans.** One read-only Copilot call reads the issue and your code, then splits the
+   work into small ordered steps. Each step names one test that will prove it done.
+   `--plan-only` stops here so you can read the plan before spending more.
+2. **Builds, one step at a time,** in a separate copy of your repository (a git worktree
+   under `.issue-runner/worktrees/`) on a new branch, `feature/<n>-<slug>`, or
+   `bugfix/<n>-<slug>` when the issue is labelled `bug`. Your own checkout and branch
+   are not touched.
+   - A tester writes the step's test. The runner runs it and requires a real failure
+     before any code is written.
+   - A coder writes the code that makes the test pass. It cannot change the test: the
+     runner puts the tester's version back if it tries.
+   - A verifier reads the change without editing anything and either accepts it or
+     sends it back to the tester or the coder. After three send-backs the step is
+     marked blocked. Later steps that do not depend on it still run, and
+     `--retry-blocked` tries it again.
+3. **Tests.** Before committing an accepted step, the runner runs your whole test
+   suite when that step changes existing behaviour in shared files. It runs the whole
+   suite once more after the last step. A failing suite stops the run.
+4. **Stops.** The run prints its branch and worktree, and pushes nothing. To ship it:
+
+   ```bash
+   git log --oneline main..feature/17-<slug>   # the commits, one per step
+   git push -u origin feature/17-<slug>
+   gh pr create --head feature/17-<slug>
+   ```
+
+[The pipeline](#the-pipeline) below gives the full detail. To have the runner push the
+branch and open the pull request itself, see [Pull requests](#pull-requests).
+
 ## The pipeline
 
 1. **Workspace** — before build-mode model calls, the runner refuses staged,
@@ -46,7 +148,8 @@ clean workspace -> plan -> per ticket: [ tester -> coder -> verifier -> regressi
 
 ## Install
 
-To get `gh-runner` (and `issue-runner`) on your PATH from anywhere:
+[Quick start](#quick-start) installs a released copy from GitHub. To work on the
+runner itself, install your local copy instead:
 
 ```bash
 uv tool install --editable /path/to/copilot-issue-runner
@@ -512,3 +615,7 @@ owned subprocesses. On exit, the runner saves its accepted phase and usage,
 releases its locks, and returns `130`. It does not delete branches or worktrees.
 Re-run the same command to resume; `--retry-blocked` is not required for a user
 stop.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

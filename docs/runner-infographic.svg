@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1500" viewBox="0 0 1200 1500" font-family="'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">copilot-issue-runner</title>
+  <desc id="d">The runner turns one GitHub issue into tested commits on one branch: it plans the issue into small steps, builds each step test first with a tester, coder and verifier, runs your test suite, and finishes with one branch and at most one pull request. It never merges.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#cf222e"/>
+    </marker>
+    <style>
+      .h1 { font-size: 44px; font-weight: 700; fill: #ffffff; }
+      .sub { font-size: 21px; fill: #c9d1d9; }
+      .stage { font-size: 15px; font-weight: 700; letter-spacing: 2px; }
+      .h2 { font-size: 26px; font-weight: 700; fill: #1f2328; }
+      .body { font-size: 18px; fill: #1f2328; }
+      .muted { font-size: 16px; fill: #57606a; }
+      .card { font-size: 21px; font-weight: 700; fill: #1f2328; }
+      .small { font-size: 15px; fill: #1f2328; }
+      .code { font-family: 'Cascadia Code', Menlo, Consolas, monospace; font-size: 15px; fill: #1f2328; }
+      .pill { font-size: 18px; font-weight: 600; fill: #1f2328; }
+      .white { fill: #ffffff; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="1500" fill="#f6f8fa"/>
+
+  <!-- header -->
+  <rect width="1200" height="150" fill="#0d1b2a"/>
+  <text x="60" y="78" class="h1">copilot-issue-runner</text>
+  <text x="60" y="118" class="sub">One GitHub issue in. Tested commits on one branch out. Driven by GitHub Copilot CLI.</text>
+
+  <!-- inputs -->
+  <text x="60" y="200" class="stage" fill="#57606a">YOU GIVE IT</text>
+  <rect x="60" y="216" width="330" height="56" rx="28" fill="#ffffff" stroke="#d0d7de" stroke-width="2"/>
+  <text x="225" y="251" class="pill" text-anchor="middle">A GitHub issue number</text>
+  <rect x="435" y="216" width="330" height="56" rx="28" fill="#ffffff" stroke="#d0d7de" stroke-width="2"/>
+  <text x="600" y="251" class="pill" text-anchor="middle">A clean checkout of your repo</text>
+  <rect x="810" y="216" width="330" height="56" rx="28" fill="#ffffff" stroke="#d0d7de" stroke-width="2" stroke-dasharray="6 5"/>
+  <text x="975" y="251" class="pill" text-anchor="middle">runner.toml (optional)</text>
+  <line x1="600" y1="276" x2="600" y2="310" stroke="#57606a" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <!-- 1 plan -->
+  <rect x="60" y="318" width="1080" height="140" rx="14" fill="#fbf7ff" stroke="#8250df" stroke-width="2"/>
+  <rect x="60" y="318" width="12" height="140" rx="6" fill="#8250df"/>
+  <text x="100" y="352" class="stage" fill="#8250df">1  PLAN</text>
+  <text x="100" y="390" class="h2">Split the issue into small, ordered steps</text>
+  <text x="100" y="422" class="body">One read-only Copilot call reads the issue and your code. Each step names one test that proves it done.</text>
+  <text x="100" y="446" class="muted"><tspan class="code">--plan-only</tspan> stops here, so you can read the plan before spending more.</text>
+  <line x1="600" y1="462" x2="600" y2="496" stroke="#57606a" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <!-- 2 build -->
+  <rect x="60" y="504" width="1080" height="372" rx="14" fill="#f3f8ff" stroke="#0969da" stroke-width="2"/>
+  <rect x="60" y="504" width="12" height="372" rx="6" fill="#0969da"/>
+  <text x="100" y="538" class="stage" fill="#0969da">2  BUILD  ·  repeated for each step</text>
+  <text x="100" y="576" class="h2">Test first, in a separate copy of your repo</text>
+  <text x="100" y="606" class="body">A git worktree on a new branch, <tspan class="code">feature/&lt;n&gt;-&lt;slug&gt;</tspan>. Your own checkout and branch are not touched.</text>
+
+  <rect x="100" y="632" width="300" height="170" rx="12" fill="#ffffff" stroke="#0969da" stroke-width="2"/>
+  <text x="250" y="668" class="card" text-anchor="middle">Tester</text>
+  <text x="250" y="702" class="small" text-anchor="middle">Writes the step's test.</text>
+  <text x="250" y="726" class="small" text-anchor="middle">The runner runs it and</text>
+  <text x="250" y="750" class="small" text-anchor="middle">requires a real failure</text>
+  <text x="250" y="774" class="small" text-anchor="middle">before any code is written.</text>
+
+  <line x1="404" y1="717" x2="446" y2="717" stroke="#57606a" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <rect x="450" y="632" width="300" height="170" rx="12" fill="#ffffff" stroke="#0969da" stroke-width="2"/>
+  <text x="600" y="668" class="card" text-anchor="middle">Coder</text>
+  <text x="600" y="702" class="small" text-anchor="middle">Writes code until the test</text>
+  <text x="600" y="726" class="small" text-anchor="middle">passes. It cannot change</text>
+  <text x="600" y="750" class="small" text-anchor="middle">the test: the runner puts</text>
+  <text x="600" y="774" class="small" text-anchor="middle">the tester's version back.</text>
+
+  <line x1="754" y1="717" x2="796" y2="717" stroke="#57606a" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <rect x="800" y="632" width="300" height="170" rx="12" fill="#ffffff" stroke="#0969da" stroke-width="2"/>
+  <text x="950" y="668" class="card" text-anchor="middle">Verifier</text>
+  <text x="950" y="702" class="small" text-anchor="middle">Reads the change, edits</text>
+  <text x="950" y="726" class="small" text-anchor="middle">nothing. Accepts it, or</text>
+  <text x="950" y="750" class="small" text-anchor="middle">sends it back to the</text>
+  <text x="950" y="774" class="small" text-anchor="middle">tester or the coder.</text>
+
+  <path d="M950,806 C950,846 250,846 250,808" fill="none" stroke="#cf222e" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrowRed)"/>
+  <rect x="380" y="826" width="440" height="34" rx="17" fill="#fff5f5" stroke="#cf222e" stroke-width="1.5"/>
+  <text x="600" y="849" class="small" text-anchor="middle" fill="#cf222e">Sent back at most 3 times, then the step is blocked</text>
+  <line x1="600" y1="880" x2="600" y2="914" stroke="#57606a" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <!-- 3 test -->
+  <rect x="60" y="922" width="1080" height="140" rx="14" fill="#f2fbf4" stroke="#1a7f37" stroke-width="2"/>
+  <rect x="60" y="922" width="12" height="140" rx="6" fill="#1a7f37"/>
+  <text x="100" y="956" class="stage" fill="#1a7f37">3  TEST AND COMMIT</text>
+  <text x="100" y="994" class="h2">Your test suite decides, not the model</text>
+  <text x="100" y="1026" class="body">Each accepted step becomes one commit. The whole suite runs when a step changes shared code,</text>
+  <text x="100" y="1050" class="body">and once more after the last step. A failing suite stops the run.</text>
+  <line x1="600" y1="1066" x2="600" y2="1100" stroke="#57606a" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <!-- 4 finish -->
+  <rect x="60" y="1108" width="1080" height="160" rx="14" fill="#fff8e6" stroke="#bf8700" stroke-width="2"/>
+  <rect x="60" y="1108" width="12" height="160" rx="6" fill="#bf8700"/>
+  <text x="100" y="1142" class="stage" fill="#9a6700">4  FINISH</text>
+  <text x="100" y="1180" class="h2">One branch, one commit per step</text>
+  <line x1="110" y1="1222" x2="470" y2="1222" stroke="#9a6700" stroke-width="4"/>
+  <circle cx="130" cy="1222" r="11" fill="#ffffff" stroke="#9a6700" stroke-width="4"/>
+  <circle cx="240" cy="1222" r="11" fill="#9a6700"/>
+  <circle cx="350" cy="1222" r="11" fill="#9a6700"/>
+  <circle cx="460" cy="1222" r="11" fill="#9a6700"/>
+  <text x="130" y="1254" class="small" text-anchor="middle">base</text>
+  <text x="240" y="1254" class="small" text-anchor="middle">step 1</text>
+  <text x="350" y="1254" class="small" text-anchor="middle">step 2</text>
+  <text x="460" y="1254" class="small" text-anchor="middle">step 3</text>
+
+  <rect x="600" y="1160" width="250" height="94" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="2"/>
+  <text x="725" y="1190" class="small" text-anchor="middle" font-weight="700">Default</text>
+  <text x="725" y="1214" class="small" text-anchor="middle">Pushes the branch and</text>
+  <text x="725" y="1238" class="small" text-anchor="middle">opens one pull request</text>
+  <rect x="870" y="1160" width="250" height="94" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="2"/>
+  <text x="995" y="1190" class="code" text-anchor="middle" font-weight="700">open_pr = false</text>
+  <text x="995" y="1214" class="small" text-anchor="middle">Stops at local commits.</text>
+  <text x="995" y="1238" class="small" text-anchor="middle">You push and open the PR.</text>
+
+  <!-- never merges banner -->
+  <rect x="60" y="1290" width="1080" height="48" rx="10" fill="#0d1b2a"/>
+  <text x="600" y="1321" class="white" font-size="19" font-weight="700" text-anchor="middle">It never merges. A person reviews and merges the pull request.</text>
+
+  <!-- guardrails and needs -->
+  <rect x="60" y="1358" width="640" height="122" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="2"/>
+  <text x="84" y="1388" class="stage" fill="#57606a">GUARDRAILS</text>
+  <text x="84" y="1416" class="small">• Agents cannot run <tspan class="code">git push</tspan>. Only the runner publishes.</text>
+  <text x="84" y="1441" class="small">• Optional credit cap per run: <tspan class="code">--max-run-credits 300</tspan></text>
+  <text x="84" y="1466" class="small">• Ctrl+C stops cleanly. Run the same command again to resume.</text>
+
+  <rect x="720" y="1358" width="420" height="122" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="2"/>
+  <text x="744" y="1388" class="stage" fill="#57606a">YOU NEED</text>
+  <text x="744" y="1416" class="small">git, uv, GitHub CLI and Copilot CLI</text>
+  <text x="744" y="1441" class="small">Bun, only for the <tspan class="code">--visual</tspan> display</text>
+  <text x="744" y="1466" class="code">uv tool install git+https://…</text>
+</svg>
