@@ -55,15 +55,15 @@ model = "claude-opus-5.5"
 effort = "high"
 
 [roles."builder.tester"]
-model = "claude-opus-5.5"
+model = "gpt-6.2-sol"
 effort = "high"
 
 [roles."builder.coder"]
-model = "claude-opus-5.5"
+model = "gpt-6.2-sol"
 effort = "high"
 
 [roles.verifier]
-model = "claude-opus-5.5"
+model = "gemini-4-neon"
 effort = "high"
 ```
 
@@ -77,10 +77,11 @@ These values come from the author's own runs from November to early December 202
 - A typical build run took 6 steps and spent about 630 credits. One run in ten spent
   more than 2,350, so `max_run_credits = 2500` stops only unusually large runs. Fewer than
   one run in twenty planned more than 15 steps.
-- `claude-opus-5.5` at high effort did most of those runs in every role. The
-  alternative tester models cost more per call: `claude-sonnet-5.5` averaged about
-  145 credits and nearly 10 minutes per call, against 29 credits and about a minute
-  for `claude-opus-5.5`.
+- The models are the ones the author chose on 2026-12-04 after benchmarking one issue
+  across 12 runs. The planner, the builder and the verifier each come from a different
+  model family. `claude-opus-5.5` at high effort planned as completely as at max effort
+  in a tenth of the time. `gpt-6.2-sol` built with the fewest send-backs.
+  `gemini-4-neon` did not send work back over non-problems.
 
 ### Choose the models
 
